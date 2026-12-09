@@ -2,14 +2,19 @@
 
 Windhawk mod. Windows draws the lock screen on the main monitor only; the rest stay black. This fills every monitor at the lock and password screens, and they all change at once.
 
-- Wallpaper: Windows' own (Span-aware), one image across all, or one per monitor
+- Wallpaper: Windows' own (Span-aware), one media across all monitors, or one per monitor
+- Media is an image or a video (mp4, m4v, mov, wmv, mkv, webm, avi): videos loop without a gap, with no sound
 - Mouse motion: every monitor moves together with the mouse
 - The other monitors copy Windows' zoom and darkening when you click to sign in, on its timing
-- Blur and darken, and a mouse effect: water, smoke or fire across all monitors
+- Blur and darken, and a mouse effect: water, smoke or fire across all monitors, from low to very high detail, with your own smoke and fire colors
 - Optional: set the real Windows lock picture, and a signed-out picture (put back when turned off)
 
 Your Windows lock picture isn't changed unless you turn that on.
 
+Per-monitor media comes with Display 1, 2 and 3 filled in: Display 1 is the main monitor, then the others from left to right. Text in brackets is a note for you, such as "Display 2 (HP M27h, HDMI 1)".
+
 Install: paste `lock-screen-all-monitors.wh.cpp` into Windhawk → Create a new mod → Compile.
 
 Password screen: add `LogonUI.exe` to Windhawk → Settings → Advanced settings → More advanced settings → **Process inclusion list**. Restart if it doesn't change.
+
+MIT (see LICENSE).

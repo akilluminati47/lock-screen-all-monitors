@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              lock-screen-all-monitors
 // @name            Lock Screen All Monitors
-// @description     Wallpaper on every monitor at the lock and password screens: Windows' own, spanned or one per monitor, moving together with the mouse
-// @version         0.8
+// @description     Wallpaper on every monitor at the lock and password screens: Windows' own, or your images or videos spanned or one per monitor, moving together with the mouse
+// @version         0.9.2
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @license         MIT
@@ -10,7 +10,7 @@
 // @include         LogonUI.exe
 // @include         LockApp.exe
 // @architecture    x86-64
-// @compilerOptions -lgdi32 -lole32 -loleaut32 -luuid -ld2d1 -lwindowscodecs -lwtsapi32 -ldwmapi -lruntimeobject -lshell32 -ladvapi32 -ld3d11
+// @compilerOptions -lgdi32 -lole32 -loleaut32 -luuid -ld2d1 -lwindowscodecs -lwtsapi32 -ldwmapi -lruntimeobject -lshell32 -ladvapi32 -ld3d11 -lmfplat -lmfuuid
 // ==/WindhawkMod==
 
 // clang-format off
@@ -22,13 +22,28 @@ Windows shows the lock screen on the main monitor only. The others go black.
 This mod fills them.
 
 - **Windows wallpaper**: your desktop wallpaper, cut like Span when it's set to Span.
-- **One image across all monitors**, or **one image per monitor**.
+- **One media across all monitors**, or **one media per monitor**.
 - **Mouse motion**: every monitor moves together with the mouse (a preset).
 - The other monitors copy what Windows does to the main one when you click to
   sign in: its zoom and darkening, with the same timing.
-- **Blur** and **darken** on every monitor, and a **mouse effect** (water, smoke or fire).
+- **Blur** and **darken** on every monitor, and a **mouse effect** (water, smoke or fire),
+  from low to very high detail; smoke and fire can take your own colors.
 
-On the main monitor the mod shows its own copy of the picture over Windows' and
+Media is an image or a video (mp4, m4v, mov, wmv, mkv, webm, avi). A video
+fills like an image, loops without sound, and moves and takes the mouse effect,
+blur and darken the same way. It plays while the lock or password screen is up,
+from its first frame at each lock, and pauses while the display is off. A video
+across all monitors plays once, so every monitor shows the same frame.
+
+**One media per monitor** comes with Display 1, Display 2 and Display 3
+filled in: Display 1 is the main monitor, then the others from left to
+right. Add entries for more. Text in brackets after the number is a note
+for you, such as "Display 2 (HP M27h, HDMI 1)". "main" or a device name
+such as `\\.\DISPLAY2` work too; an empty name or one of your own takes the
+next monitor without an entry. Monitors without media use the Windows
+wallpaper.
+
+On the main monitor the mod shows its own copy of the media over Windows' and
 moves it with the others. Your Windows lock screen picture isn't changed. While
 the lock comes on, the mod briefly covers the main monitor too (Windows shows its
 own picture, or black, for a moment there), so every monitor changes at once.
@@ -43,8 +58,9 @@ off or remove the mod (or, after a crash, the next time the mod starts).
 Windows spotlight or a slideshow comes back as a plain picture: turn it on again
 in Settings. A picture you pick in Settings while this is on is kept as yours.
 
-**Signed-out picture** also sets the lock picture, from a sign-out or restart to
-your next sign-in, the same way.
+**Signed-out media** also sets the lock picture, from a sign-out or restart to
+your next sign-in, the same way. A video gives its first frame there (Windows'
+lock picture can't move), and so does a video for **Set the Windows lock picture**.
 
 ## Password screen
 
@@ -63,10 +79,14 @@ screen part off until you change a setting.
 - The other monitors on the lock screen are drawn by a helper process. Task Manager
   shows it as a second `ctfmon.exe` (CTF Loader).
 - The mouse effect runs a small simulation on the CPU while the pointer moves on the
-  lock or password screen. On a laptop, you may want it off.
-- The cut pictures (and the debug log, if on) are kept in your own private subfolder
+  lock or password screen. On a laptop, you may want it off. If another program
+  keeps the GPU busy (a game, a renderer), the effect skips frames rather than
+  slow the lock screen down.
+- A video is decoded once, on the GPU, by the helper; the lock and password screens
+  only show its frames. Those pass through memory, never the disk.
+- The cut media (and the debug log, if on) are kept in your own private subfolder
   of the mod's storage folder.
-- Signed-out picture: shown after a sign-out or restart, main monitor only.
+- Signed-out media: shown after a sign-out or restart, main monitor only.
 */
 // ==/WindhawkModReadme==
 
@@ -76,20 +96,29 @@ screen part off until you change a setting.
   $name: Wallpaper
   $options:
   - windows: Windows desktop wallpaper
-  - span: One image across all monitors
-  - each: One image per monitor
+  - span: One media across all monitors
+  - each: One media per monitor
 - spanImage: ""
-  $name: Image across all monitors
-  $description: Full path
+  $name: Media across all monitors
+  $description: Full path to an image or a video
 - images:
-  - - monitor: ""
+  - - monitor: Display 1
       $name: Monitor
-      $description: main, DISPLAY2, or empty for the next one
     - image: ""
-      $name: Image
-      $description: Full path
-  $name: Per-monitor images
-  $description: For "One image per monitor". Monitors without one use the Windows wallpaper
+      $name: Media
+      $description: Full path to an image or a video
+  - - monitor: Display 2
+      $name: Monitor
+    - image: ""
+      $name: Media
+      $description: Full path to an image or a video
+  - - monitor: Display 3
+      $name: Monitor
+    - image: ""
+      $name: Media
+      $description: Full path to an image or a video
+  $name: Per-monitor media
+  $description: For "One media per monitor". Display 1 is the main monitor, then left to right; text in brackets is a note. Monitors without media use the Windows wallpaper
 - motion: elegance
   $name: Mouse motion
   $options:
@@ -109,6 +138,17 @@ screen part off until you change a setting.
 - effectStrength: 50
   $name: Effect strength (%)
   $description: 10 to 100
+- effectQuality: default
+  $name: Effect quality
+  $description: "Low: lighter on the CPU. High: finer ripples, smoke and flames, at two to four times the work. Very high: water three times as fine as default, smoke and fire color twice as fine as high (for large sharp screens)"
+  $options:
+  - low: Low (faster)
+  - default: Default
+  - high: High
+  - veryhigh: Very high (finest detail)
+- effectColors: [""]
+  $name: Smoke and fire colors
+  $description: "Your own palette, one color per entry (or several in one): #RRGGBB, #RGB or rgb(r, g, b). Fire burns from the first color (its edges) to the last (its core); one color burns from a deeper shade of it to a pale one. Smoke drifts from each color to the next. Empty: the built-in colors (rainbow smoke, orange fire)"
 - passwordScreen: true
   $name: Password screen too
 - blur: "0"
@@ -132,10 +172,10 @@ screen part off until you change a setting.
   - both: Both
 - lockPicture: false
   $name: Set the Windows lock picture
-  $description: Windows' own screens show the mod's picture too. Yours is saved, and put back when this or the mod is turned off
+  $description: Windows' own screens show the mod's media too (a video's first frame). Yours is saved, and put back when this or the mod is turned off
 - signedOutImage: ""
-  $name: Signed-out picture
-  $description: Full path. Main monitor after you sign out or restart, the others stay black. Set as the lock picture while signed out; yours comes back at the next sign-in
+  $name: Signed-out media
+  $description: Full path to an image or a video (its first frame). Main monitor after you sign out or restart, the others stay black. Set as the lock picture while signed out; yours comes back at the next sign-in
 - debugLog: false
   $name: Debug log
   $description: Also writes logs to your subfolder of the mod's storage folder
@@ -152,6 +192,7 @@ screen part off until you change a setting.
 #include <d2d1.h>
 #include <d2d1_1.h>
 #include <d2d1effects.h>
+#include <d3d10.h>
 #include <d3d11.h>
 #include <dwmapi.h>
 #include <sddl.h>
@@ -167,6 +208,10 @@ screen part off until you change a setting.
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
+#if defined(__x86_64__) || defined(__i386__)
+#include <xmmintrin.h>  // The engine's DenormalsOff.
+#endif
 #include <cmath>
 #include <cstdarg>
 #include <cstdint>
@@ -177,7 +222,9 @@ screen part off until you change a setting.
 #include <utility>
 #include <vector>
 
-#undef GetCurrentTime  // A windows.h macro that clashes with XAML.
+#undef GetCurrentTime  // A windows.h macro that clashes with XAML and the player.
+#include <mfapi.h>
+#include <mfmediaengine.h>
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -215,17 +262,24 @@ constexpr int kBlurShrink = 2;  // Blurred copies are cut at half size.
 // The most the other monitors zoom with the main one (Windows zooms it a
 // little on the password screen); their pictures carry room for it.
 constexpr double kMaxZoom = 1.10;
+// A video's frames for a desktop that isn't on screen (GDI's copy there, so
+// it shows the video where it is the moment that desktop comes on).
+constexpr double kHiddenVideoMs = 500;
 
 // ==== mousefx begin ====
 // Mouse effects for the wallpaper: water ripples, smoke and fire that follow
 // the pointer across every monitor as one surface.
 //
 // The simulation runs on the CPU on a coarse grid over the whole desktop
-// (fixed 60 steps a second, nothing at all once it has settled); each monitor
-// samples its part into two small bitmaps that Direct2D scales up on the GPU:
+// (fixed 60 steps a second, nothing at all once it has settled; water only
+// where it moves); each monitor samples its part (once a step, however fast
+// it draws) into two small bitmaps that Direct2D scales up on the GPU:
 //   water: a displacement map (refraction) and highlights,
 //   smoke: colored density, drawn over the wallpaper,
 //   fire:  heat mapped to flame colors, drawn over the wallpaper.
+// Smoke and fire at very high quality carry their color (or heat) on a grid
+// twice as fine as the air that moves it: fine filaments for little more
+// work (the pressure solve, most of the work, stays on the coarser grid).
 namespace fx {
 
 template <class T>
@@ -264,6 +318,88 @@ inline Kind KindFromName(const std::wstring& name) {
     return Kind::None;
 }
 
+// Grid detail: low uses bigger cells (faster), high smaller ones (finer),
+// very high finer still (water's cells a third of default's; smoke and fire
+// color at twice high's detail).
+enum class Quality { Low, Default, High, VeryHigh };
+
+inline Quality QualityFromName(const std::wstring& name) {
+    if (name == L"low")
+        return Quality::Low;
+    if (name == L"high")
+        return Quality::High;
+    if (name == L"veryhigh")
+        return Quality::VeryHigh;
+    return Quality::Default;
+}
+
+// Colors as settings give them: #RRGGBB or #RGB (the # optional) or
+// rgb(r, g, b), any number of them in one text, apart by spaces, commas or
+// semicolons. Appends 0xRRGGBB for each; false when any part didn't read
+// (the rest still count).
+inline bool ParseColors(const std::wstring& text, std::vector<uint32_t>& out) {
+    auto hex = [](wchar_t c) {
+        return c >= L'0' && c <= L'9'   ? c - L'0'
+               : c >= L'a' && c <= L'f' ? c - L'a' + 10
+               : c >= L'A' && c <= L'F' ? c - L'A' + 10
+                                        : -1;
+    };
+    auto gap = [](wchar_t c) { return c == L' ' || c == L',' || c == L';' || c == L'\t'; };
+    bool ok = true;
+    size_t i = 0, n = text.size();
+    while (i < n) {
+        if (gap(text[i])) {
+            ++i;
+            continue;
+        }
+        if (n - i >= 3 && _wcsnicmp(text.c_str() + i, L"rgb", 3) == 0) {
+            size_t open = text.find(L'(', i), close = text.find(L')', i);
+            if (open == std::wstring::npos || close == std::wstring::npos || close < open) {
+                ok = false;
+                break;
+            }
+            int v[3] = {}, count = 0;
+            for (size_t j = open + 1; j < close && count < 3;) {
+                if (text[j] < L'0' || text[j] > L'9') {
+                    ++j;
+                    continue;
+                }
+                int x = 0;
+                for (; j < close && text[j] >= L'0' && text[j] <= L'9'; ++j)
+                    x = std::min(255, x * 10 + (text[j] - L'0'));
+                v[count++] = x;
+            }
+            if (count == 3)
+                out.push_back(uint32_t(v[0] << 16 | v[1] << 8 | v[2]));
+            else
+                ok = false;
+            i = close + 1;
+            continue;
+        }
+        if (text[i] == L'#')
+            ++i;
+        else if (n - i >= 2 && text[i] == L'0' && (text[i + 1] == L'x' || text[i + 1] == L'X'))
+            i += 2;
+        size_t start = i;
+        while (i < n && hex(text[i]) >= 0)
+            ++i;
+        uint32_t c = 0;
+        for (size_t j = start; j < i; ++j)
+            c = c << 4 | uint32_t(hex(text[j]));
+        if (i - start == 6 && (i == n || gap(text[i]))) {
+            out.push_back(c);
+        } else if (i - start == 3 && (i == n || gap(text[i]))) {
+            uint32_t r = c >> 8 & 15, g = c >> 4 & 15, b = c & 15;
+            out.push_back((r * 17) << 16 | (g * 17) << 8 | b * 17);
+        } else {
+            ok = false;
+            while (i < n && !gap(text[i]))  // Skips what didn't read.
+                ++i;
+        }
+    }
+    return ok;
+}
+
 inline const wchar_t* KindName(Kind kind) {
     switch (kind) {
         case Kind::Ripple:
@@ -291,35 +427,105 @@ inline uint32_t Pack(double r, double g, double b, double a) {
     return (c(a) << 24) | (c(r) << 16) | (c(g) << 8) | c(b);
 }
 
+// While a step runs, the CPU takes denormal floats as zero (see
+// Sim::Flush): the thread's own setting, put back after. x86 and x64 only
+// (MXCSR); ARM64 takes denormals at full speed, and Flush keeps the fields
+// out of their range anyway.
+class DenormalsOff {
+   public:
+#if defined(__x86_64__) || defined(__i386__)
+    DenormalsOff() : old_(_mm_getcsr()) { _mm_setcsr(old_ | 0x8040); }
+    ~DenormalsOff() { _mm_setcsr(old_); }
+#else
+    DenormalsOff() {}
+#endif
+    DenormalsOff(const DenormalsOff&) = delete;
+    DenormalsOff& operator=(const DenormalsOff&) = delete;
+#if defined(__x86_64__) || defined(__i386__)
+
+   private:
+    unsigned old_;
+#endif
+};
+
 class Sim {
    public:
     // canvas: the desktop box the effect covers (desktop px).
     // strength: 0..1, how strong it looks and how much the pointer stirs it.
-    void Configure(Kind kind, const RECT& canvas, double strength) {
+    void Configure(Kind kind, const RECT& canvas, double strength,
+                   Quality quality = Quality::Default) {
         strength = std::clamp(strength, 0.05, 1.0);
-        if (kind == kind_ && EqualRect(&canvas, &canvas_) && strength == strength_)
+        if (kind == kind_ && EqualRect(&canvas, &canvas_) && strength == strength_ &&
+            quality == quality_)
             return;
         kind_ = kind;
         canvas_ = canvas;
         strength_ = strength;
+        quality_ = quality;
         double cw = std::max<LONG>(1, canvas.right - canvas.left);
         double ch = std::max<LONG>(1, canvas.bottom - canvas.top);
         // Water needs a fine grid for crisp rings; smoke and fire look soft
         // and need far fewer cells (the GPU smooths them when scaling up).
-        cell_ = kind == Kind::Ripple ? std::max(6.0, std::sqrt(cw * ch / 62000.0))
-                                     : std::max(8.0, std::sqrt(cw * ch / 46000.0));
+        // Quality scales the cells; water then takes as many wave steps as
+        // keep its rings travelling (and fading) at the same speed in px.
+        const bool water = kind == Kind::Ripple;
+        grid_ = quality == Quality::Low        ? (water ? 2.0 : 1.5)
+                : quality == Quality::High     ? 2.0 / 3
+                : quality == Quality::VeryHigh ? (water ? 1.0 / 3 : 2.0 / 3)
+                                               : 1.0;
+        waveSteps_ = quality == Quality::Low        ? 1
+                     : quality == Quality::High     ? 3
+                     : quality == Quality::VeryHigh ? 6
+                                                    : 2;
+        dyeScale_ = quality == Quality::VeryHigh && !water ? 2 : 1;
+        damping_ = float(std::pow(0.986, 2.0 / waveSteps_));
+        cell_ = grid_ * (water ? std::max(6.0, std::sqrt(cw * ch / 62000.0))
+                               : std::max(8.0, std::sqrt(cw * ch / 46000.0)));
         w_ = int(std::ceil(cw / cell_)) + 2;
         h_ = int(std::ceil(ch / cell_)) + 2;
-        size_t n = size_t(w_) * h_;
-        auto zero = [this, n](std::vector<float>& v) { v.assign(kind_ != Kind::None ? n : 0, 0.0f); };
-        for (auto* v : {&a_, &b_, &u_, &v_, &u2_, &v2_, &p_, &div_, &curl_, &r_, &g_, &bl_,
-                        &r2_, &g2_, &b2_})
-            zero(*v);
+        // The color grid: the same interior, dyeScale_ times as fine.
+        dw_ = (w_ - 3) * dyeScale_ + 3;
+        dh_ = (h_ - 3) * dyeScale_ + 3;
+        Allocate();
+        if (water)
+            BuildLightTable();
+        else
+            std::vector<uint32_t>().swap(lightTable_);
         active_ = false;
         advanced_ = false;
         havePointer_ = false;
         acc_ = 0;
         time_ = 0;
+        ++version_;
+    }
+
+    // Smoke and fire in these colors (0xRRGGBB each; none: the built-in
+    // ones). Fire burns from the first (its edges) to the last (its core),
+    // one color from a deeper shade of it to a pale one; smoke drifts from
+    // each to the next.
+    void SetColors(const std::vector<uint32_t>& colors) {
+        if (colors == colors_)
+            return;
+        bool hadOwn = !colors_.empty();
+        colors_ = colors;
+        stops_.clear();
+        for (uint32_t c : colors_)
+            stops_.push_back({(c >> 16 & 255) / 255.0, (c >> 8 & 255) / 255.0, (c & 255) / 255.0});
+        if (stops_.size() == 1) {
+            Rgb c = stops_[0], deep, pale;
+            for (int i = 0; i < 3; ++i) {
+                deep.v[i] = c.v[i] * 0.55;
+                pale.v[i] = c.v[i] + (1 - c.v[i]) * 0.65;
+            }
+            stops_ = {deep, c, pale};
+        }
+        // Own colors keep smoke's amount apart from its color (so dark
+        // smoke shows dark): its fields change, so the smoke starts over.
+        if (kind_ == Kind::Smoke && hadOwn != !colors_.empty()) {
+            Allocate();
+            active_ = false;
+        }
+        ++version_;
     }
 
     Kind kind() const { return kind_; }
@@ -328,12 +534,15 @@ class Sim {
     // Whether the last Step ran a fixed step, so the picture changed (it
     // steps at 60 Hz; frames can come faster).
     bool Advanced() const { return advanced_; }
+    // Changes whenever the field does: a sample stays good until it changes.
+    uint64_t Version() const { return version_; }
     const RECT& canvas() const { return canvas_; }
 
     // Feeds the pointer (desktop px; valid false when it can't be read or
     // shouldn't stir) and moves the effect on by dt seconds. True while
     // anything shows.
     bool Step(double px, double py, bool valid, double dt) {
+        DenormalsOff flush;
         advanced_ = false;
         if (kind_ == Kind::None)
             return false;
@@ -371,59 +580,88 @@ class Sim {
 
     // The part of the effect under `rect` (desktop px).
     void Sample(const RECT& rect, Patch& out) const {
-        out.cell = cell_;
         if (kind_ == Kind::None) {
+            out.cell = cell_;
             out.w = out.h = 0;
             return;
         }
+        // Water on its grid; smoke and fire on their color grid.
+        const bool water = kind_ == Kind::Ripple;
+        const int fw = water ? w_ : dw_, fh = water ? h_ : dh_;
+        const double cell = water ? cell_ : cell_ / dyeScale_;
+        out.cell = cell;
         // One cell more all round, for the smooth scaling.
-        int x0 = std::max(0, int(std::floor((rect.left - canvas_.left) / cell_)) - 1);
-        int y0 = std::max(0, int(std::floor((rect.top - canvas_.top) / cell_)) - 1);
-        int x1 = std::min(w_ - 2, int(std::ceil((rect.right - canvas_.left) / cell_)) + 1);
-        int y1 = std::min(h_ - 2, int(std::ceil((rect.bottom - canvas_.top) / cell_)) + 1);
+        int x0 = std::max(0, int(std::floor((rect.left - canvas_.left) / cell)) - 1);
+        int y0 = std::max(0, int(std::floor((rect.top - canvas_.top) / cell)) - 1);
+        int x1 = std::min(fw - 2, int(std::ceil((rect.right - canvas_.left) / cell)) + 1);
+        int y1 = std::min(fh - 2, int(std::ceil((rect.bottom - canvas_.top) / cell)) + 1);
         out.w = std::max(1, x1 - x0 + 1);
         out.h = std::max(1, y1 - y0 + 1);
         // Field index x sits at desktop canvas.left + (x - 1) * cell; patch
         // pixel i is index x0 + 1 + i, its center half a cell into it.
-        out.x = canvas_.left + x0 * cell_ - cell_ / 2;
-        out.y = canvas_.top + y0 * cell_ - cell_ / 2;
+        out.x = canvas_.left + x0 * cell - cell / 2;
+        out.y = canvas_.top + y0 * cell - cell / 2;
         size_t n = size_t(out.w) * out.h;
         out.light.assign(n, 0);
-        if (kind_ == Kind::Ripple)
-            out.shift.assign(n, 0xFF808000u);
+        if (water)
+            out.shift.assign(n, 0xFF808000u);  // Flat water: no shift, no light.
         else
             out.shift.clear();
-        double s = strength_;
+        if (water) {
+            // Slope of the water: refraction one way, light the other. Both
+            // go out as 8-bit levels, so the slope is taken straight to its
+            // levels and the light read from the table of every pair. Only
+            // where the water moves (its box, grown by one for the slope);
+            // the rest is flat and keeps the defaults.
+            const int bx0 = boxA_.x0 - 1, bx1 = boxA_.x1 + 1;
+            const int by0 = boxA_.y0 - 1, by1 = boxA_.y1 + 1;
+            const float k6 = float(6.0 / grid_);
+            const uint32_t* table = lightTable_.data();
+            for (int j = 0; j < out.h; ++j) {
+                int y = std::clamp(y0 + 1 + j, 1, h_ - 2);
+                if (y < by0 || y > by1)
+                    continue;
+                for (int i = 0; i < out.w; ++i) {
+                    int x = std::clamp(x0 + 1 + i, 1, w_ - 2);
+                    if (x < bx0 || x > bx1)
+                        continue;
+                    size_t k = size_t(y) * w_ + x, o = size_t(j) * out.w + i;
+                    uint32_t qx = Level(0.5f + (a_[k + 1] - a_[k - 1]) * k6);
+                    uint32_t qy = Level(0.5f + (a_[k + w_] - a_[k - w_]) * k6);
+                    out.shift[o] = 0xFF000000u | (qx << 16) | (qy << 8);
+                    out.light[o] = table[qy * 256 + qx];
+                }
+            }
+            return;
+        }
+        const double s = strength_;
+        const bool own = !colors_.empty();
         for (int j = 0; j < out.h; ++j) {
-            int y = std::clamp(y0 + 1 + j, 1, h_ - 2);
+            int y = std::clamp(y0 + 1 + j, 1, dh_ - 2);
             for (int i = 0; i < out.w; ++i) {
-                int x = std::clamp(x0 + 1 + i, 1, w_ - 2);
-                size_t k = size_t(y) * w_ + x, o = size_t(j) * out.w + i;
-                if (kind_ == Kind::Ripple) {
-                    // Slope of the water: refraction one way, light the other.
-                    double dx = a_[k + 1] - a_[k - 1], dy = a_[k + w_] - a_[k - w_];
-                    double sx = std::clamp(dx * 6.0, -0.5, 0.5), sy = std::clamp(dy * 6.0, -0.5, 0.5);
-                    out.shift[o] = Pack(0.5 + sx, 0.5 + sy, 0, 1);
-                    // A soft light from the upper left on the ripples' faces.
-                    double nx = -sx * 1.6, ny = -sy * 1.6, nz = 1;
-                    double len = std::sqrt(nx * nx + ny * ny + nz * nz);
-                    double lit = (nx * -0.45 + ny * -0.55 + nz * 0.70) / len;
-                    double spec = std::pow(std::max(0.0, lit - 0.70) / 0.30, 1.6) * (0.5 + 0.9 * s);
-                    double shade = std::max(0.0, 0.70 - lit) * (0.4 + 0.9 * s);
-                    // Highlights add light; the far sides darken a touch.
-                    double a = std::clamp(spec + shade, 0.0, 0.8);
-                    double c = a > 0 ? spec / a : 0;
-                    out.light[o] = Pack(c * a, c * a, c * a, a);
-                } else if (kind_ == Kind::Smoke) {
+                int x = std::clamp(x0 + 1 + i, 1, dw_ - 2);
+                size_t k = size_t(y) * dw_ + x, o = size_t(j) * out.w + i;
+                if (kind_ == Kind::Smoke) {
                     double r = r_[k], g = g_[k], b = bl_[k];
-                    double d = std::max({r, g, b});
+                    // Built-in colors are all at full brightness, so the
+                    // brightest channel is the amount; own colors carry it
+                    // apart (dark smoke stays dark).
+                    double d = own ? amt_[k] : std::max({r, g, b});
+                    if (d < 1e-4)
+                        continue;
                     double a = std::min(0.82, 1 - std::exp(-d * (1.6 + 1.6 * s)));
-                    double m = std::max({r, g, b, 1e-6});
-                    out.light[o] = Pack(r / m * a, g / m * a, b / m * a, a);
+                    double m = own ? std::max(d, 1e-6) : std::max({r, g, b, 1e-6});
+                    out.light[o] = Pack(std::min(1.0, r / m) * a, std::min(1.0, g / m) * a,
+                                        std::min(1.0, b / m) * a, a);
                 } else {
                     double t = r_[k] * (0.6 + 0.6 * s);
+                    if (t <= 0)
+                        continue;
                     double cr, cg, cb, a;
-                    FlameColor(t, cr, cg, cb, a);
+                    if (own)
+                        OwnFlame(t, cr, cg, cb, a);
+                    else
+                        FlameColor(t, cr, cg, cb, a);
                     out.light[o] = Pack(cr * a, cg * a, cb * a, a);
                 }
             }
@@ -433,16 +671,115 @@ class Sim {
    private:
     static constexpr double kStep = 1.0 / 60;
 
+    // Cells where the water isn't flat, inclusive; empty when x0 > x1 (the
+    // empty box stays empty when grown, joined or clipped).
+    struct Box {
+        int x0 = 1 << 20, y0 = 1 << 20, x1 = -(1 << 20), y1 = -(1 << 20);
+        void Add(int x, int y) {
+            x0 = std::min(x0, x);
+            y0 = std::min(y0, y);
+            x1 = std::max(x1, x);
+            y1 = std::max(y1, y);
+        }
+        Box Grown(int n) const { return {x0 - n, y0 - n, x1 + n, y1 + n}; }
+        Box Joined(const Box& o) const {
+            return {std::min(x0, o.x0), std::min(y0, o.y0), std::max(x1, o.x1), std::max(y1, o.y1)};
+        }
+        Box Clipped(int lx, int ly, int hx, int hy) const {
+            return {std::max(x0, lx), std::max(y0, ly), std::min(x1, hx), std::min(y1, hy)};
+        }
+    };
+
+    // Fading values sink toward zero for ever and, below ~1e-38, into
+    // denormal floats, which the CPU runs many times slower (a minute after
+    // a stir, smoke and fire took 5-8 times as long a step). Long before
+    // that, far below anything that shows, they're zero.
+    static float Flush(float v) { return std::abs(v) < 1e-6f ? 0.0f : v; }
+
+    // 0..1 to its 8-bit level, as Pack rounds it.
+    static uint32_t Level(float v) { return uint32_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); }
+
+    // Water's light hangs only on the slope, which goes out in 8-bit levels
+    // each way: all 65536 lights, worked out once for this strength (each
+    // at its level's middle).
+    void BuildLightTable() {
+        lightTable_.resize(256 * 256);
+        const double s = strength_;
+        for (int qy = 0; qy < 256; ++qy)
+            for (int qx = 0; qx < 256; ++qx) {
+                double sx = qx / 255.0 - 0.5, sy = qy / 255.0 - 0.5;
+                // A soft light from the upper left on the ripples' faces.
+                double nx = -sx * 1.6, ny = -sy * 1.6, nz = 1;
+                double len = std::sqrt(nx * nx + ny * ny + nz * nz);
+                double lit = (nx * -0.45 + ny * -0.55 + nz * 0.70) / len;
+                double spec = std::pow(std::max(0.0, lit - 0.70) / 0.30, 1.6) * (0.5 + 0.9 * s);
+                double shade = std::max(0.0, 0.70 - lit) * (0.4 + 0.9 * s);
+                // Highlights add light; the far sides darken a touch.
+                double a = std::clamp(spec + shade, 0.0, 0.8);
+                double c = a > 0 ? spec / a : 0;
+                lightTable_[size_t(qy) * 256 + qx] = Pack(c * a, c * a, c * a, a);
+            }
+    }
+
     size_t At(int x, int y) const { return size_t(y) * w_ + x; }
 
-    float Bilinear(const std::vector<float>& f, double x, double y) const {
-        x = std::clamp(x, 0.5, w_ - 1.5);
-        y = std::clamp(y, 0.5, h_ - 1.5);
+    // Only the fields this effect uses, zeroed; the rest let go (water uses
+    // two of the fifteen).
+    void Allocate() {
+        const size_t n = size_t(w_) * h_, dn = size_t(dw_) * dh_;
+        const bool water = kind_ == Kind::Ripple, smoke = kind_ == Kind::Smoke;
+        const bool air = smoke || kind_ == Kind::Fire, own = smoke && !colors_.empty();
+        auto set = [](std::vector<float>& v, bool use, size_t size) {
+            std::vector<float>(use ? size : 0, 0.0f).swap(v);
+        };
+        set(a_, water, n);
+        set(b_, water, n);
+        for (auto* v : {&u_, &v_, &u2_, &v2_, &p_, &div_, &curl_})
+            set(*v, air, n);
+        for (auto* v : {&r_, &r2_})
+            set(*v, air, dn);
+        for (auto* v : {&g_, &bl_, &g2_, &b2_})
+            set(*v, smoke, dn);
+        for (auto* v : {&amt_, &amt2_})
+            set(*v, own, dn);
+        // Each dye column's (and, after them, row's) place on the air grid:
+        // the air point before it and how far past it.
+        std::vector<int>(dyeScale_ != 1 && air ? dw_ + dh_ : 0).swap(dyeX_);
+        std::vector<float>(dyeX_.size()).swap(dyeFx_);
+        for (size_t i = 0; i < dyeX_.size(); ++i) {
+            int at = i < size_t(dw_) ? int(i) : int(i) - dw_, size = i < size_t(dw_) ? w_ : h_;
+            double place = std::clamp((at - 1) / double(dyeScale_) + 1, 0.5, size - 1.5);
+            dyeX_[i] = int(place);
+            dyeFx_[i] = float(place - int(place));
+        }
+        // Fire's wobble along each column (see StepAir).
+        std::vector<double>(kind_ == Kind::Fire ? size_t(w_) * 4 : 0).swap(wobble_);
+        for (int x = 0; x < w_ && kind_ == Kind::Fire; ++x) {
+            double a = x * 0.45 * grid_, b = x * 0.9 * grid_;
+            wobble_[x * 4 + 0] = std::sin(a);
+            wobble_[x * 4 + 1] = std::cos(a);
+            wobble_[x * 4 + 2] = std::sin(b);
+            wobble_[x * 4 + 3] = std::cos(b);
+        }
+        boxA_ = boxB_ = dyeBox_ = dyeOld_ = Box{};
+    }
+
+    // A point between grid points (of a field w wide, h high): its four
+    // neighbours and their weights, worked out once for all the fields read
+    // there.
+    struct Tap {
+        size_t k;
+        double fx, fy;
+    };
+    static Tap TapAt(double x, double y, int w, int h) {
+        x = std::clamp(x, 0.5, w - 1.5);
+        y = std::clamp(y, 0.5, h - 1.5);
         int x0 = int(x), y0 = int(y);
-        double fx = x - x0, fy = y - y0;
-        size_t k = At(x0, y0);
-        return float((f[k] * (1 - fx) + f[k + 1] * fx) * (1 - fy) +
-                     (f[k + w_] * (1 - fx) + f[k + w_ + 1] * fx) * fy);
+        return {size_t(y0) * w + x0, x - x0, y - y0};
+    }
+    static float Read(const std::vector<float>& f, const Tap& t, int w) {
+        return float((f[t.k] * (1 - t.fx) + f[t.k + 1] * t.fx) * (1 - t.fy) +
+                     (f[t.k + w] * (1 - t.fx) + f[t.k + w + 1] * t.fx) * t.fy);
     }
 
     static void FlameColor(double t, double& r, double& g, double& b, double& a) {
@@ -457,6 +794,19 @@ class Sim {
         a = a * a * (3 - 2 * a) * 0.92;
     }
 
+    // Own colors: the built-in flame's opacity, its color from the stops
+    // (edges to core).
+    void OwnFlame(double t, double& r, double& g, double& b, double& a) const {
+        FlameColor(t, r, g, b, a);
+        double u = std::clamp(t / 1.05, 0.0, 1.0) * double(stops_.size() - 1);
+        size_t i = std::min(size_t(u), stops_.size() - 2);
+        double f = u - double(i);
+        const Rgb &p = stops_[i], &q = stops_[i + 1];
+        r = p.v[0] + (q.v[0] - p.v[0]) * f;
+        g = p.v[1] + (q.v[1] - p.v[1]) * f;
+        b = p.v[2] + (q.v[2] - p.v[2]) * f;
+    }
+
     static void Hue(double h, double& r, double& g, double& b) {
         h = (h - std::floor(h)) * 6;
         double x = 1 - std::abs(std::fmod(h, 2.0) - 1);
@@ -466,8 +816,21 @@ class Sim {
         b = i == 3 || i == 4 ? 1 : i == 2 || i == 5 ? x : 0;
     }
 
+    // Own colors in turn, as Hue goes round the color wheel.
+    void OwnHue(double h, double& r, double& g, double& b) const {
+        size_t n = colors_.size();
+        double u = (h - std::floor(h)) * double(n);
+        size_t i = std::min(size_t(u), n - 1), j = (i + 1) % n;
+        double f = u - double(i);
+        auto at = [&](size_t k, int shift) { return (colors_[k] >> shift & 255) / 255.0; };
+        r = at(i, 16) + (at(j, 16) - at(i, 16)) * f;
+        g = at(i, 8) + (at(j, 8) - at(i, 8)) * f;
+        b = at(i, 0) + (at(j, 0) - at(i, 0)) * f;
+    }
+
     // The pointer moved from (x0, y0) to (x1, y1) (grid cells) in dt.
     void Stir(double x0, double y0, double x1, double y1, double dt) {
+        ++version_;
         double dx = x1 - x0, dy = y1 - y0, dist = std::hypot(dx, dy);
         double speedPx = dist * cell_ / dt;  // Desktop px a second.
         double s = strength_;
@@ -489,10 +852,16 @@ class Sim {
         double vx = dx / dt, vy = dy / dt;  // Cells a second.
         double push = kind_ == Kind::Smoke ? 1.1 : 0.45;
         double amount = std::min(1.0, speedPx / 900.0);
-        double cr = 0, cg = 0, cb = 0;
+        // A finer grid smears the dye less: less of it, for the same look at
+        // every quality (the dye's grid: finer than the air's at very high).
+        const double dyeGrid = grid_ / dyeScale_;
+        double cr = 0, cg = 0, cb = 0, k = 0;
         if (kind_ == Kind::Smoke) {
-            Hue(time_ * 0.22 + hueOffset_, cr, cg, cb);
-            double k = (0.05 + 0.10 * amount) * (0.6 + 0.8 * s);
+            if (colors_.empty())
+                Hue(time_ * 0.22 + hueOffset_, cr, cg, cb);
+            else
+                OwnHue(time_ * 0.22 + hueOffset_, cr, cg, cb);
+            k = (0.05 + 0.10 * amount) * (0.6 + 0.8 * s) * dyeGrid;
             cr *= k;
             cg *= k;
             cb *= k;
@@ -506,8 +875,10 @@ class Sim {
             double wobble = std::sin(time_ * 7.3 + (lastStir_ += 0.9)) * 0.55;
             double kx = vx * push + sideX * wobble * std::hypot(vx, vy) * push;
             double ky = vy * push + sideY * wobble * std::hypot(vx, vy) * push;
-            Splat(cx, cy, radius, kx, ky, cr / n * 2, cg / n * 2, cb / n * 2,
-                  kind_ == Kind::Fire ? (0.24 + 0.55 * amount) * (0.6 + 0.8 * s) / n * 2 : 0);
+            Splat(cx, cy, radius, kx, ky, cr / n * 2, cg / n * 2, cb / n * 2, k / n * 2,
+                  kind_ == Kind::Fire
+                      ? (0.24 + 0.55 * amount) * (0.6 + 0.8 * s) * std::pow(dyeGrid, 0.4) / n * 2
+                      : 0);
         }
         active_ = true;
     }
@@ -519,13 +890,17 @@ class Sim {
                 if (x < 1 || y < 1 || x >= w_ - 1 || y >= h_ - 1)
                     continue;
                 double d = std::hypot(x - cx, y - cy) / radius;
-                if (d < 1)
+                if (d < 1) {
                     a_[At(x, y)] -= float(strength * 0.5 * (1 + std::cos(d * 3.14159265)));
+                    boxA_.Add(x, y);
+                }
             }
     }
 
+    // A soft push of the air (on its grid) and of dye or heat (on theirs),
+    // around (cx, cy) in air cells.
     void Splat(double cx, double cy, double radius, double vx, double vy, double cr,
-               double cg, double cb, double heat) {
+               double cg, double cb, double amount, double heat) {
         int r = int(std::ceil(radius * 2.2));
         double inv = 1.0 / (radius * radius);
         for (int y = int(cy) - r; y <= int(cy) + r; ++y)
@@ -539,10 +914,35 @@ class Sim {
                 size_t k = At(x, y);
                 u_[k] += float(vx) * f * 0.6f + (u_[k] * -0.4f) * f;
                 v_[k] += float(vy) * f * 0.6f + (v_[k] * -0.4f) * f;
+            }
+        // The same in the dye's cells (the same cells but at very high).
+        const int ds = dyeScale_;
+        if (ds != 1) {
+            cx = (cx - 1) * ds + 1;
+            cy = (cy - 1) * ds + 1;
+            radius *= ds;
+            r = int(std::ceil(radius * 2.2));
+            inv = 1.0 / (radius * radius);
+        }
+        const bool own = !amt_.empty();
+        Box reach = Box{int(cx) - r, int(cy) - r, int(cx) + r, int(cy) + r}.Clipped(1, 1, dw_ - 2, dh_ - 2);
+        if (reach.x0 <= reach.x1 && reach.y0 <= reach.y1)
+            dyeBox_ = dyeBox_.Joined(reach);
+        for (int y = int(cy) - r; y <= int(cy) + r; ++y)
+            for (int x = int(cx) - r; x <= int(cx) + r; ++x) {
+                if (x < 1 || y < 1 || x >= dw_ - 1 || y >= dh_ - 1)
+                    continue;
+                double d2 = ((x - cx) * (x - cx) + (y - cy) * (y - cy)) * inv;
+                if (d2 > 4.8)
+                    continue;
+                float f = float(std::exp(-d2));
+                size_t k = size_t(y) * dw_ + x;
                 if (kind_ == Kind::Smoke) {
                     r_[k] += float(cr) * f;
                     g_[k] += float(cg) * f;
                     bl_[k] += float(cb) * f;
+                    if (own)
+                        amt_[k] += float(amount) * f;
                 } else {
                     r_[k] = std::min(2.0f, r_[k] + float(heat) * f);
                 }
@@ -550,36 +950,68 @@ class Sim {
     }
 
     void StepOnce(double dt) {
+        ++version_;
         time_ += dt;
         if (kind_ == Kind::Ripple) {
-            // Two wave steps a frame: rings travel about 1000 px a second,
-            // faster than a hand sweeps, so each drop shows as its own ring.
-            StepWater();
-            StepWater();
+            // Two wave steps a frame (at default quality): rings travel about
+            // 1000 px a second, faster than a hand sweeps, so each drop shows
+            // as its own ring.
+            for (int i = 0; i < waveSteps_; ++i)
+                StepWater();
         } else
             StepAir(dt);
     }
 
     // Water: the classic height-field wave (each cell pulled toward the
     // average of its neighbours), with a little loss so rings fade out.
+    // Only where it can change: the next height reads now's neighbours and
+    // the one before, so now's box grown by one cell (a wave moves one cell
+    // a step) and the box before. Everything else is exactly zero and stays
+    // so. Each row runs straight through (no branches: the compiler does it
+    // several cells at a time); where it moved is found after.
     void StepWater() {
-        const float damping = 0.986f;
-        float peak = 0;
-        for (int y = 1; y < h_ - 1; ++y) {
-            size_t k = At(1, y);
-            for (int x = 1; x < w_ - 1; ++x, ++k) {
-                float next = (a_[k - 1] + a_[k + 1] + a_[k - w_] + a_[k + w_]) * 0.5f - b_[k];
-                next = std::clamp(next * damping, -0.25f, 0.25f);
-                b_[k] = next;
-                peak = std::max(peak, std::abs(next));
+        const float damping = damping_;
+        const Box r = boxA_.Grown(1).Joined(boxB_).Clipped(1, 1, w_ - 2, h_ - 2);
+        Box moved;
+        uint32_t peakBits = 0;
+        for (int y = r.y0; y <= r.y1; ++y) {
+            const float* now = a_.data() + At(0, y);
+            const float* up = now - w_;
+            const float* down = now + w_;
+            float* next = b_.data() + At(0, y);
+            uint32_t rowBits = 0;
+            for (int x = r.x0; x <= r.x1; ++x) {
+                float v = (now[x - 1] + now[x + 1] + up[x] + down[x]) * 0.5f - next[x];
+                v = std::clamp(v * damping, -0.25f, 0.25f);
+                // Far below anything that shows (one 8-bit level is a slope
+                // of ~3e-4): zero, so the box can shrink and fading rings
+                // never reach denormal floats (which the CPU runs slowly).
+                v = std::abs(v) < 1e-5f ? 0.0f : v;
+                next[x] = v;
+                // |v| as bits: for floats of one sign, larger bits are
+                // larger numbers, and whole numbers' max runs in parallel.
+                rowBits = std::max(rowBits, std::bit_cast<uint32_t>(v) & 0x7FFFFFFFu);
+            }
+            if (rowBits) {
+                int lo = r.x0, hi = r.x1;
+                while (next[lo] == 0)
+                    ++lo;
+                while (next[hi] == 0)
+                    --hi;
+                moved.Add(lo, y);
+                moved.Add(hi, y);
+                peakBits = std::max(peakBits, rowBits);
             }
         }
         std::swap(a_, b_);
-        if (peak < 0.0015f) {
+        boxB_ = boxA_;
+        boxA_ = moved;
+        if (std::bit_cast<float>(peakBits) < 0.0015f) {
             if (active_) {
                 std::fill(a_.begin(), a_.end(), 0.0f);
                 std::fill(b_.begin(), b_.end(), 0.0f);
             }
+            boxA_ = boxB_ = Box{};
             active_ = false;
         } else {
             active_ = true;
@@ -590,6 +1022,7 @@ class Sim {
     // vorticity confinement for curls; fire also rises as it burns).
     void StepAir(double dt) {
         const bool fire = kind_ == Kind::Fire;
+        const int ds = dyeScale_;
         // Curls.
         for (int y = 1; y < h_ - 1; ++y)
             for (int x = 1; x < w_ - 1; ++x) {
@@ -609,18 +1042,30 @@ class Sim {
                 v_[k] -= float(dt) * confine * gx * curl_[k];
             }
         if (fire) {
-            // Heat rises; a little wobble keeps the flames alive.
-            for (int y = 1; y < h_ - 1; ++y)
+            // Heat rises; a little wobble keeps the flames alive. The wobble
+            // is two waves, sin(time + row + column) each: by the angle sum,
+            // sin(row part) cos(column part) + cos(row part) sin(column
+            // part), the column parts worked out once (Allocate) and the row
+            // parts once a row, not two sines a cell.
+            const double g = grid_;
+            const double* wob = wobble_.data();
+            for (int y = 1; y < h_ - 1; ++y) {
+                const double ra = time_ * 11.0 + y * 0.8 * g, rb = time_ * 23.0 - y * 1.7 * g;
+                const double sa = std::sin(ra), ca = std::cos(ra);
+                const double sb = std::sin(rb), cb = std::cos(rb);
+                // The heat under each air cell: the dye grid's point there.
+                const size_t row = size_t((y - 1) * ds + 1) * dw_;
                 for (int x = 1; x < w_ - 1; ++x) {
                     size_t k = At(x, y);
-                    float t = r_[k];
+                    float t = r_[row + size_t((x - 1) * ds + 1)];
                     if (t > 0.01f) {
-                        v_[k] -= float(dt) * 190.0f * t;
-                        u_[k] += float(dt) * 70.0f * t *
-                                 float(std::sin(time_ * 11.0 + y * 0.8 + x * 0.45) +
-                                       0.5 * std::sin(time_ * 23.0 - y * 1.7 + x * 0.9));
+                        const double* c = wob + x * 4;
+                        v_[k] -= float(dt * 190.0 / g) * t;
+                        u_[k] += float(dt * 70.0 / g) * t *
+                                 float(sa * c[1] + ca * c[0] + 0.5 * (sb * c[3] + cb * c[2]));
                     }
                 }
+            }
         }
         // Make it incompressible: pressure from the divergence, then subtract
         // its gradient.
@@ -628,7 +1073,7 @@ class Sim {
             for (int x = 1; x < w_ - 1; ++x) {
                 size_t k = At(x, y);
                 div_[k] = 0.5f * (u_[k + 1] - u_[k - 1] + v_[k + w_] - v_[k - w_]);
-                p_[k] *= 0.8f;
+                p_[k] = Flush(p_[k] * 0.8f);
             }
         // Red-black Gauss-Seidel.
         for (int it = 0; it < 14; ++it)
@@ -644,33 +1089,119 @@ class Sim {
                 u_[k] -= 0.5f * (p_[k + 1] - p_[k - 1]);
                 v_[k] -= 0.5f * (p_[k + w_] - p_[k - w_]);
             }
-        // Carry everything along (semi-Lagrangian), losing a little each step.
+        // Carry everything along (semi-Lagrangian), losing a little each
+        // step: each cell's source point found once, every field read there.
         const float keepVel = float(1.0 / (1.0 + (fire ? 1.2 : 0.25) * dt));
         const float keepDye = float(1.0 / (1.0 + (fire ? 2.8 : 1.1) * dt));
-        float peakDye = 0, peakVel = 0;
+        const bool own = !amt_.empty();
+        float peakDye = 0, peakVel = 0, airMax = 0;
+        auto carryDye = [&](size_t k, const Tap& t, int w) {
+            r2_[k] = Flush(Read(r_, t, w) * keepDye);
+            if (fire) {
+                peakDye = std::max(peakDye, r2_[k]);
+                return;
+            }
+            g2_[k] = Flush(Read(g_, t, w) * keepDye);
+            b2_[k] = Flush(Read(bl_, t, w) * keepDye);
+            if (own) {
+                amt2_[k] = Flush(Read(amt_, t, w) * keepDye);
+                peakDye = std::max(peakDye, amt2_[k]);
+            } else {
+                peakDye = std::max({peakDye, r2_[k], g2_[k], b2_[k]});
+            }
+        };
         for (int y = 1; y < h_ - 1; ++y)
             for (int x = 1; x < w_ - 1; ++x) {
                 size_t k = At(x, y);
-                double bx = x - u_[k] * dt, by = y - v_[k] * dt;
-                u2_[k] = Bilinear(u_, bx, by) * keepVel;
-                v2_[k] = Bilinear(v_, bx, by) * keepVel;
-                r2_[k] = Bilinear(r_, bx, by) * keepDye;
-                if (!fire) {
-                    g2_[k] = Bilinear(g_, bx, by) * keepDye;
-                    b2_[k] = Bilinear(bl_, bx, by) * keepDye;
-                    peakDye = std::max({peakDye, r2_[k], g2_[k], b2_[k]});
-                } else {
-                    peakDye = std::max(peakDye, r2_[k]);
-                }
+                airMax = std::max(airMax, std::abs(u_[k]) + std::abs(v_[k]));
+                Tap t = TapAt(x - u_[k] * dt, y - v_[k] * dt, w_, h_);
+                u2_[k] = Flush(Read(u_, t, w_) * keepVel);
+                v2_[k] = Flush(Read(v_, t, w_) * keepVel);
+                if (ds == 1)
+                    carryDye(k, t, w_);
                 peakVel = std::max(peakVel, std::abs(u2_[k]) + std::abs(v2_[k]));
             }
+        if (ds != 1) {
+            // The dye's finer grid: the air's velocity read between its
+            // points (each column's place among the air's worked out once,
+            // in Allocate), then the dye from upstream; in floats, as the
+            // fields are. Only where dye can be: where it was, as far as
+            // the air carries it in a step (and a read's reach of a cell
+            // more); everywhere else it's exactly zero (Flush) and stays so.
+            const float step = float(ds * dt), keep = keepDye;
+            const float hx = float(dw_) - 1.5f, hy = float(dh_) - 1.5f;
+            const int* ax = dyeX_.data();
+            const float* afx = dyeFx_.data();
+            const int reach = int(std::ceil(std::min(airMax * step, float(dw_ + dh_)))) + 2;
+            const Box region = dyeBox_.Grown(reach).Clipped(1, 1, dw_ - 2, dh_ - 2);
+            // The fields written into still hold the dye of the step before
+            // last: clear where it was.
+            const Box old = dyeOld_.Clipped(1, 1, dw_ - 2, dh_ - 2);
+            for (int y = old.y0; y <= old.y1; ++y)
+                for (auto* f : {&r2_, &g2_, &b2_, &amt2_})
+                    if (!f->empty())
+                        std::fill_n(f->data() + size_t(y) * dw_ + old.x0, old.x1 - old.x0 + 1, 0.0f);
+            Box moved;
+            for (int y = region.y0; y <= region.y1; ++y) {
+                const int ay = dyeX_[dw_ + y];
+                const float afy = dyeFx_[dw_ + y], bfy = 1 - afy;
+                const float *u0 = u_.data() + size_t(ay) * w_, *u1 = u0 + w_;
+                const float *v0 = v_.data() + size_t(ay) * w_, *v1 = v0 + w_;
+                bool any = false;
+                for (int x = region.x0; x <= region.x1; ++x) {
+                    const int i = ax[x];
+                    const float fx = afx[x], gx = 1 - fx;
+                    float ux = (u0[i] * gx + u0[i + 1] * fx) * bfy + (u1[i] * gx + u1[i + 1] * fx) * afy;
+                    float vy = (v0[i] * gx + v0[i + 1] * fx) * bfy + (v1[i] * gx + v1[i + 1] * fx) * afy;
+                    float bx = std::clamp(float(x) - ux * step, 0.5f, hx);
+                    float by = std::clamp(float(y) - vy * step, 0.5f, hy);
+                    int x0 = int(bx), y0 = int(by);
+                    float tx = bx - float(x0), ty = by - float(y0);
+                    float w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty);
+                    float w01 = (1 - tx) * ty, w11 = tx * ty;
+                    size_t j = size_t(y0) * dw_ + x0, k = size_t(y) * dw_ + x;
+                    auto at = [&](const std::vector<float>& f) {
+                        const float* q = f.data() + j;
+                        return Flush((q[0] * w00 + q[1] * w10 + q[dw_] * w01 + q[dw_ + 1] * w11) * keep);
+                    };
+                    float r = r2_[k] = at(r_);
+                    if (fire) {
+                        peakDye = std::max(peakDye, r);
+                        any = any || r != 0;
+                        continue;
+                    }
+                    float g = g2_[k] = at(g_), b = b2_[k] = at(bl_);
+                    if (own)
+                        peakDye = std::max(peakDye, amt2_[k] = at(amt_));
+                    else
+                        peakDye = std::max({peakDye, r, g, b});
+                    any = any || r != 0 || g != 0 || b != 0;
+                }
+                if (any) {
+                    // Dye is never negative: a cell has some when its
+                    // fields add to more than zero.
+                    auto has = [&](int x) {
+                        size_t k = size_t(y) * dw_ + x;
+                        return r2_[k] + (fire ? 0.0f : g2_[k] + b2_[k]) > 0;
+                    };
+                    int lo = region.x0, hi = region.x1;
+                    while (!has(lo))
+                        ++lo;
+                    while (!has(hi))
+                        --hi;
+                    moved.Add(lo, y);
+                    moved.Add(hi, y);
+                }
+            }
+            dyeOld_ = dyeBox_;  // Now r_'s, about to be r2_'s.
+            dyeBox_ = moved;
+        }
         std::swap(u_, u2_);
         std::swap(v_, v2_);
         std::swap(r_, r2_);
-        if (!fire) {
-            std::swap(g_, g2_);
-            std::swap(bl_, b2_);
-        }
+        std::swap(g_, g2_);
+        std::swap(bl_, b2_);
+        std::swap(amt_, amt2_);
         // Walls: nothing flows out of the desktop.
         for (int x = 0; x < w_; ++x)
             for (int y : {0, h_ - 1}) {
@@ -682,24 +1213,49 @@ class Sim {
                 size_t k = At(x, y);
                 u_[k] = v_[k] = 0;
             }
-        bool still = peakDye < 0.004f && peakVel < 0.05f;
+        // Settled once nothing shows: the air alone draws nothing, and its
+        // curls (kept up by the confinement) never quite stop, which kept
+        // every monitor drawing at 60 frames a second for good.
+        (void)peakVel;
+        bool still = peakDye < 0.004f;
         if (still && active_) {
-            for (auto* f : {&u_, &v_, &p_, &r_, &g_, &bl_})
+            for (auto* f : {&u_, &v_, &p_, &r_, &g_, &bl_, &amt_, &r2_, &g2_, &b2_, &amt2_})
                 std::fill(f->begin(), f->end(), 0.0f);
+            dyeBox_ = dyeOld_ = Box{};
             hueOffset_ += 0.37;
         }
         active_ = !still;
     }
 
+    struct Rgb {
+        double v[3] = {};
+    };
+
     Kind kind_ = Kind::None;
+    Quality quality_ = Quality::Default;
     RECT canvas_{};
     double strength_ = 0.5, cell_ = 8, acc_ = 0, time_ = 0, hueOffset_ = 0.55;
+    double grid_ = 1;  // Cell size against default quality's.
+    int waveSteps_ = 2;
+    float damping_ = 0.986f;
     int w_ = 0, h_ = 0;
+    int dyeScale_ = 1, dw_ = 0, dh_ = 0;  // The dye's grid: dyeScale_ times as fine.
     bool active_ = false, advanced_ = false, havePointer_ = false;
     double lastX_ = 0, lastY_ = 0, lastStir_ = 0;
+    uint64_t version_ = 0;
+    Box boxA_, boxB_;                   // Water that isn't flat, now and before.
+    Box dyeBox_, dyeOld_;               // Very high: where dye is (r_) and was (r2_).
+    std::vector<uint32_t> lightTable_;  // Water's light for each slope level pair.
+    std::vector<uint32_t> colors_;      // Own smoke and fire colors (none: built in).
+    std::vector<Rgb> stops_;            // Fire's, edges to core.
+    std::vector<double> wobble_;        // Fire's wobble, per column (see StepAir).
+    std::vector<int> dyeX_;             // The dye grid on the air's (see Allocate).
+    std::vector<float> dyeFx_;
     // Water: a_ (now) and b_ (before). Air: velocity u_, v_ (cells a
-    // second), pressure p_, dye r_, g_, bl_ (fire: heat in r_).
-    std::vector<float> a_, b_, u_, v_, u2_, v2_, p_, div_, curl_, r_, g_, bl_, r2_, g2_, b2_;
+    // second), pressure p_; on the dye's grid dye r_, g_, bl_ (fire: heat
+    // in r_) and, with own colors, its amount amt_.
+    std::vector<float> a_, b_, u_, v_, u2_, v2_, p_, div_, curl_;
+    std::vector<float> r_, g_, bl_, r2_, g2_, b2_, amt_, amt2_;
 };
 
 // Draws a Sim's patch over a monitor's wallpaper with Direct2D effects.
@@ -722,19 +1278,29 @@ class Layer {
     // base: the wallpaper as it shows on this monitor, in its own pixels.
     // rect: the monitor in desktop px. Returns the picture to draw (base
     // itself when there's nothing to add), or nullptr after a failure.
+    // The field changes at most 60 times a second and frames can come much
+    // faster: it's sampled, and sent to the GPU, only when it changed.
     ID2D1Image* Apply(ID2D1DeviceContext* dc, ID2D1Image* base, const Sim& sim,
                       const RECT& rect) {
         if (sim.kind() == Kind::None || !sim.Active())
             return base;
-        sim.Sample(rect, patch_);
+        bool fresh = &sim != sampledSim_ || sim.Version() != sampledVersion_ ||
+                     !EqualRect(&rect, &sampledRect_);
+        if (fresh) {
+            sim.Sample(rect, patch_);
+            sampledSim_ = &sim;
+            sampledVersion_ = sim.Version();
+            sampledRect_ = rect;
+        }
         return Apply(dc, base, patch_, sim.kind(),
-                     D2D1::Matrix3x2F::Translation(-float(rect.left), -float(rect.top)));
+                     D2D1::Matrix3x2F::Translation(-float(rect.left), -float(rect.top)), fresh);
     }
 
     // The same with a patch sampled beforehand and any placement: toTarget
-    // maps desktop px to the pixels drawn into.
+    // maps desktop px to the pixels drawn into. upload false: the patch is
+    // the one already sent (only the placement may differ).
     ID2D1Image* Apply(ID2D1DeviceContext* dc, ID2D1Image* base, const Patch& patch, Kind kind,
-                      const D2D1_MATRIX_3X2_F& toTarget) {
+                      const D2D1_MATRIX_3X2_F& toTarget, bool upload = true) {
         if (kind == Kind::None || patch.w <= 0 || patch.h <= 0 ||
             (kind == Kind::Ripple && patch.shift.size() != patch.light.size()))
             return base;
@@ -768,7 +1334,7 @@ class Layer {
             lightScale_->SetInput(0, lightBmp_.get());
             if (shiftScale_)
                 shiftScale_->SetInput(0, shiftBmp_.get());
-        } else {
+        } else if (upload) {
             lightBmp_->CopyFromMemory(nullptr, patch.light.data(), bw_ * 4);
             if (shiftBmp_)
                 shiftBmp_->CopyFromMemory(nullptr, patch.shift.data(), bw_ * 4);
@@ -843,6 +1409,9 @@ class Layer {
     ID2D1DeviceContext* context_ = nullptr;
     Kind built_ = Kind::None;
     Patch patch_;
+    const Sim* sampledSim_ = nullptr;  // What patch_ holds.
+    uint64_t sampledVersion_ = 0;
+    RECT sampledRect_{};
     int bw_ = 0, bh_ = 0;
     Ptr<ID2D1Bitmap1> shiftBmp_, lightBmp_;
     Ptr<ID2D1Effect> shiftScale_, lightScale_, edge_, displace_, mix_;
@@ -1338,6 +1907,7 @@ struct Display {
     RECT rect{};
     bool primary = false;
     std::wstring device;  // DISPLAY1, DISPLAY2, ...
+    int hz = 60;          // Refresh rate.
 };
 
 BOOL CALLBACK AddDisplay(HMONITOR monitor, HDC, LPRECT, LPARAM data) {
@@ -1347,6 +1917,11 @@ BOOL CALLBACK AddDisplay(HMONITOR monitor, HDC, LPRECT, LPARAM data) {
         Display d;
         d.rect = info.rcMonitor;
         d.primary = (info.dwFlags & MONITORINFOF_PRIMARY) != 0;
+        DEVMODEW mode{};
+        mode.dmSize = sizeof(mode);
+        if (EnumDisplaySettingsW(info.szDevice, ENUM_CURRENT_SETTINGS, &mode) &&
+            mode.dmDisplayFrequency >= 24 && mode.dmDisplayFrequency <= 1000)
+            d.hz = int(mode.dmDisplayFrequency);
         d.device = info.szDevice;
         if (d.device.rfind(L"\\\\.\\", 0) == 0)
             d.device = d.device.substr(4);
@@ -1474,6 +2049,9 @@ struct PaneSpec {
     // Zooms with the main monitor around its center (one picture across the
     // monitors), or around its own center (a picture of its own).
     bool aroundMain = true;
+    // Its media is a video: the picture is its first frame, and while locked
+    // the helper writes the frames that follow (see the frame files).
+    bool video = false;
 };
 
 // Where the blur and darken settings apply.
@@ -1486,6 +2064,8 @@ struct Manifest {
     int blur = 0, dim = 0;     // Blur 0..5; darken %.
     int extra = kExtraSignIn;  // Where blur and darken apply.
     int effect = 0, effectStrength = 50;
+    int effectQuality = int(fx::Quality::Default);
+    std::vector<uint32_t> effectColors;  // Own smoke and fire colors (none: built in).
     std::string mainBlur;      // The main monitor's blurred picture (file).
     RECT box{};
     // Travel cut into the main monitor's lock picture, so Windows' own
@@ -1506,14 +2086,23 @@ bool WriteManifest(const std::wstring& dir, const Manifest& m) {
     fprintf(file, "blur %d\ndim %d\nbox %ld %ld %ld %ld\nmainmargin %d %d\n", m.blur,
             m.dim, m.box.left, m.box.top, m.box.right, m.box.bottom, m.mainMarginX,
             m.mainMarginY);
-    fprintf(file, "extra %d\nfx %d %d\nmainblur %s\n", m.extra, m.effect, m.effectStrength,
-            m.mainBlur.empty() ? "-" : m.mainBlur.c_str());
+    fprintf(file, "extra %d\nfx %d %d %d\nmainblur %s\n", m.extra, m.effect, m.effectStrength,
+            m.effectQuality, m.mainBlur.empty() ? "-" : m.mainBlur.c_str());
+    if (!m.effectColors.empty()) {
+        fprintf(file, "fxcolors");
+        for (uint32_t c : m.effectColors)
+            fprintf(file, " %06x", c & 0xFFFFFFu);
+        fprintf(file, "\n");
+    }
     for (const auto& p : m.panes)
         fprintf(file, "pane %ld %ld %ld %ld %d %s %s %d %d %d\n", p.rect.left, p.rect.top,
                 p.rect.right, p.rect.bottom, p.primary ? 1 : 0,
                 p.full.empty() ? "-" : p.full.c_str(),
                 p.blur.empty() ? "-" : p.blur.c_str(), p.marginX, p.marginY,
                 p.aroundMain ? 1 : 0);
+    for (size_t i = 0; i < m.panes.size(); ++i)
+        if (m.panes[i].video)
+            fprintf(file, "video %zu\n", i);
     fprintf(file, "end\n");
     bool ok = fclose(file) == 0;
     return ok &&
@@ -1536,10 +2125,12 @@ bool ReadManifest(const std::wstring& dir, Manifest& m) {
         return false;
     Manifest result;
     bool header = false, complete = false;
+    std::vector<unsigned> videos;
     char line[600];
     while (fgets(line, sizeof(line), file)) {
         int on = 0, x = 0, y = 0, response = 750, threshold = 60, opposite = 1;
         int primary = 0, mx = -1, my = -1, around = 1;
+        unsigned video = 0;
         long l = 0, t = 0, r = 0, b = 0;
         char full[260] = "", blur[260] = "";
         if (!strncmp(line, "lsam 1", 6))
@@ -1558,7 +2149,18 @@ bool ReadManifest(const std::wstring& dir, Manifest& m) {
         } else if (sscanf(line, "blur %d", &result.blur) == 1) {
         } else if (sscanf(line, "dim %d", &result.dim) == 1) {
         } else if (sscanf(line, "extra %d", &result.extra) == 1) {
-        } else if (sscanf(line, "fx %d %d", &result.effect, &result.effectStrength) == 2) {
+        } else if (sscanf(line, "fx %d %d %d", &result.effect, &result.effectStrength,
+                          &result.effectQuality) >= 2) {
+        } else if (strncmp(line, "fxcolors", 8) == 0) {
+            result.effectColors.clear();
+            for (const char* at = line + 8; *at && result.effectColors.size() < 16;) {
+                char* end = nullptr;
+                unsigned long c = strtoul(at, &end, 16);
+                if (end == at)
+                    break;
+                result.effectColors.push_back(uint32_t(c & 0xFFFFFFu));
+                at = end;
+            }
         } else if (sscanf(line, "mainblur %259s", full) == 1) {
             if (strcmp(full, "-"))
                 result.mainBlur = full;
@@ -1580,6 +2182,9 @@ bool ReadManifest(const std::wstring& dir, Manifest& m) {
             p.marginY = my;
             if (result.panes.size() < 32)
                 result.panes.push_back(std::move(p));
+        } else if (sscanf(line, "video %u", &video) == 1) {
+            if (videos.size() < 32)
+                videos.push_back(video);
         } else if (!strncmp(line, "end", 3)) {
             complete = header;
         }
@@ -1601,6 +2206,9 @@ bool ReadManifest(const std::wstring& dir, Manifest& m) {
         if (p.marginX < 0 || p.marginY < 0 || Width(p.rect) <= 0 || Height(p.rect) <= 0)
             p.full.clear();
     }
+    for (unsigned i : videos)
+        if (i < result.panes.size() && !result.panes[i].full.empty())
+            result.panes[i].video = true;
     snprintf(name, sizeof(name), "g%u-main-blur.png", result.gen);
     if (result.mainBlur != name)
         result.mainBlur.clear();
@@ -1609,6 +2217,7 @@ bool ReadManifest(const std::wstring& dir, Manifest& m) {
     result.blur = std::clamp(result.blur, 0, 5);
     result.dim = std::clamp(result.dim, 0, 80);
     result.effectStrength = std::clamp(result.effectStrength, 10, 100);
+    result.effectQuality = std::clamp(result.effectQuality, 0, int(fx::Quality::VeryHigh));
     if (result.effect < 0 || result.effect > int(fx::Kind::Fire))
         result.effect = 0;
     m = std::move(result);
@@ -1624,6 +2233,316 @@ FILETIME FileStamp(const std::wstring& path) {
 
 std::wstring Widen(const std::string& s) {
     return std::wstring(s.begin(), s.end());  // Our own ASCII file names.
+}
+
+// ---------------------------------------------------------------------------
+// Video. Any media path can be a video. Preparation cuts its first frame like
+// a picture, so everything that shows the picture shows that frame; while the
+// session is locked the helper (the only part that opens a video) plays it
+// from there and writes each new frame, cut for every monitor, to a frame
+// file per monitor (v<gen>-<monitor>.frames). The parts that draw copy from
+// those: the helper's own windows, LogonUI's, and the main monitor's copy in
+// LockApp or LogonUI. Frame files are written through a mapping and marked
+// temporary, so the frames stay in memory (none reached the disk in a test
+// of two minutes at 42 MB a frame, 30 a second), and they're gone once the
+// helper closes them at the unlock.
+
+bool IsVideoPath(const std::wstring& path) {
+    size_t dot = path.find_last_of(L'.');
+    if (dot == std::wstring::npos || path.find_first_of(L"\\/", dot) != std::wstring::npos)
+        return false;
+    for (const wchar_t* video : {L"mp4", L"m4v", L"mov", L"wmv", L"mkv", L"webm", L"avi"})
+        if (!_wcsicmp(path.c_str() + dot + 1, video))
+            return true;
+    return false;
+}
+
+struct FrameHeader {
+    uint32_t magic, version;
+    uint32_t width, height;          // The frame (px).
+    uint32_t blurWidth, blurHeight;  // Its blurred copy (0: none).
+    uint32_t pid, state;             // kFramesPlaying, kFramesStopped.
+    uint64_t run;                    // One playback (a new one each lock).
+    LONG64 frames;                   // Frames written in full so far.
+    uint64_t tick;                   // GetTickCount64() at the last one.
+};
+constexpr uint32_t kFrameMagic = 0x564D534C;  // "LSMV"
+constexpr uint32_t kFramesPlaying = 1, kFramesStopped = 2;
+// Frame n goes in slot n % 3: a reader has two frames' time to copy one.
+constexpr uint32_t kFrameSlots = 3;
+constexpr size_t kFrameHead = 4096;
+
+// A slot: the frame, then its blurred copy.
+size_t FrameSlotBytes(uint32_t w, uint32_t h, uint32_t bw, uint32_t bh) {
+    return (size_t(w) * h * 4 + size_t(bw) * bh * 4 + 4095) / 4096 * 4096;
+}
+
+std::wstring FrameFileName(unsigned gen, size_t pane) {
+    wchar_t name[48];
+    swprintf(name, 48, L"v%u-%zu.frames", gen, pane);
+    return name;
+}
+
+// The helper's side of a frame file.
+class FrameWriter {
+   public:
+    FrameWriter() = default;
+    FrameWriter(const FrameWriter&) = delete;
+    FrameWriter& operator=(const FrameWriter&) = delete;
+    ~FrameWriter() { Close(); }
+
+    bool Open(const std::wstring& path, uint32_t w, uint32_t h, uint32_t bw, uint32_t bh,
+              uint64_t run) {
+        Close();
+        slot_ = FrameSlotBytes(w, h, bw, bh);
+        uint64_t size = kFrameHead + uint64_t(kFrameSlots) * slot_;
+        // Deleted when the helper closes it (or ends): nothing stays between
+        // locks, and its frames are never written to the disk.
+        file_ = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE,
+                            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                            CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE,
+                            nullptr);
+        if (file_ == INVALID_HANDLE_VALUE) {
+            file_ = nullptr;  // Still there from a reader (the last lock's): later.
+            return false;
+        }
+        map_ = CreateFileMappingW(file_, nullptr, PAGE_READWRITE, DWORD(size >> 32), DWORD(size),
+                                  nullptr);
+        view_ = map_ ? static_cast<uint8_t*>(
+                           MapViewOfFile(map_, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, 0))
+                     : nullptr;
+        if (!view_) {
+            Close();
+            return false;
+        }
+        FrameHeader* head = Head();
+        head->version = 1;
+        head->width = w;
+        head->height = h;
+        head->blurWidth = bw;
+        head->blurHeight = bh;
+        head->pid = GetCurrentProcessId();
+        head->state = kFramesPlaying;
+        head->run = run;
+        head->frames = 0;
+        head->tick = GetTickCount64();
+        MemoryBarrier();
+        head->magic = kFrameMagic;
+        return true;
+    }
+
+    bool IsOpen() const { return view_ != nullptr; }
+
+    // Where the next frame goes: the frame, then its blurred copy.
+    uint8_t* Next() { return view_ + kFrameHead + size_t(Head()->frames % kFrameSlots) * slot_; }
+
+    void Done() {
+        Head()->tick = GetTickCount64();
+        MemoryBarrier();
+        InterlockedIncrement64(&Head()->frames);
+    }
+
+    void Close() {
+        if (view_) {
+            Head()->state = kFramesStopped;
+            UnmapViewOfFile(view_);
+        }
+        if (map_)
+            CloseHandle(map_);
+        if (file_)
+            CloseHandle(file_);
+        view_ = nullptr;
+        map_ = file_ = nullptr;
+    }
+
+   private:
+    FrameHeader* Head() { return reinterpret_cast<FrameHeader*>(view_); }
+    HANDLE file_ = nullptr, map_ = nullptr;
+    uint8_t* view_ = nullptr;
+    size_t slot_ = 0;
+};
+
+// A frame as a reader sees it in a mapping.
+struct FrameView {
+    uint32_t w = 0, h = 0, bw = 0, bh = 0;
+    const uint8_t* pixels = nullptr;  // The frame, then its blurred copy (or null).
+    const uint8_t* blur = nullptr;
+};
+
+// Checks a frame file's header before anything is read from it: the sizes
+// within what this part expects (LogonUI reads the user's files as SYSTEM).
+bool FrameHeaderFits(const FrameHeader& head, uint64_t fileSize, UINT maxW, UINT maxH) {
+    if (head.magic != kFrameMagic || head.version != 1 || !head.width || !head.height ||
+        head.width > maxW || head.height > maxH || head.blurWidth > (head.width + 1) / 2 ||
+        head.blurHeight > (head.height + 1) / 2 || (!head.blurWidth != !head.blurHeight))
+        return false;
+    size_t slot = FrameSlotBytes(head.width, head.height, head.blurWidth, head.blurHeight);
+    return fileSize >= kFrameHead + uint64_t(kFrameSlots) * slot;
+}
+
+// A pane's frames as one of the parts drawing the other monitors reads them:
+// the file mapped while frames come (closed when they stop for a while).
+class FrameReader {
+   public:
+    enum Result { kNothing, kNew, kGone };  // kGone: stopped, or no file.
+
+    FrameReader() = default;
+    FrameReader(const FrameReader&) = delete;
+    FrameReader& operator=(const FrameReader&) = delete;
+    ~FrameReader() { Close(); }
+
+    // A frame newer than the last one taken. The caller copies it, then
+    // asks Intact() (the helper may have come round to its slot meanwhile).
+    Result Newest(const std::wstring& path, UINT maxW, UINT maxH, FrameView& out) {
+        if (!view_ && !Open(path, maxW, maxH))
+            return kGone;
+        auto* head = reinterpret_cast<const volatile FrameHeader*>(view_);
+        if (head->magic != kFrameMagic || head->run != run_ || head->state != kFramesPlaying) {
+            Close();
+            return kGone;
+        }
+        LONG64 n = head->frames;
+        MemoryBarrier();
+        if (n <= 0 || (run_ == seenRun_ && n == seen_))
+            return kNothing;
+        taking_ = n;
+        const uint8_t* slot = view_ + kFrameHead + size_t((n - 1) % kFrameSlots) * slot_;
+        out.w = w_;
+        out.h = h_;
+        out.bw = bw_;
+        out.bh = bh_;
+        out.pixels = slot;
+        out.blur = bw_ ? slot + size_t(w_) * h_ * 4 : nullptr;
+        return kNew;
+    }
+
+    // The frame just taken was copied whole (else it's taken again next time).
+    bool Intact() {
+        if (!view_)
+            return false;
+        MemoryBarrier();
+        LONG64 now = reinterpret_cast<const volatile FrameHeader*>(view_)->frames;
+        if (now >= taking_ + 2)
+            return false;
+        seen_ = taking_;
+        seenRun_ = run_;
+        return true;
+    }
+
+    void Again() { seen_ = 0; }  // The newest frame wanted once more.
+    bool IsOpen() const { return view_ != nullptr; }
+
+    void Close() {
+        if (view_)
+            UnmapViewOfFile(view_);
+        if (map_)
+            CloseHandle(map_);
+        view_ = nullptr;
+        map_ = nullptr;
+    }
+
+   private:
+    bool Open(const std::wstring& path, UINT maxW, UINT maxH) {
+        HANDLE file = OpenUserFile(path, GENERIC_READ,
+                                   FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                   OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL);
+        if (file == INVALID_HANDLE_VALUE)
+            return false;
+        FrameHeader head{};
+        DWORD got = 0;
+        LARGE_INTEGER size{};
+        bool ok = ReadFile(file, &head, sizeof(head), &got, nullptr) && got == sizeof(head) &&
+                  GetFileSizeEx(file, &size) && head.state == kFramesPlaying &&
+                  FrameHeaderFits(head, uint64_t(size.QuadPart), maxW, maxH);
+        size_t slot = ok ? FrameSlotBytes(head.width, head.height, head.blurWidth,
+                                          head.blurHeight)
+                         : 0;
+        uint64_t need = kFrameHead + uint64_t(kFrameSlots) * slot;
+        // Read-only, and only as much as the header said (the mapping also
+        // keeps the file from shrinking under it).
+        if (ok)
+            map_ = CreateFileMappingW(file, nullptr, PAGE_READONLY, 0, 0, nullptr);
+        if (map_)
+            view_ = static_cast<const uint8_t*>(MapViewOfFile(map_, FILE_MAP_READ, 0, 0, SIZE_T(need)));
+        CloseHandle(file);
+        if (!view_) {
+            Close();
+            return false;
+        }
+        w_ = head.width;
+        h_ = head.height;
+        bw_ = head.blurWidth;
+        bh_ = head.blurHeight;
+        run_ = head.run;
+        slot_ = slot;
+        return true;
+    }
+
+    HANDLE map_ = nullptr;
+    const uint8_t* view_ = nullptr;
+    uint32_t w_ = 0, h_ = 0, bw_ = 0, bh_ = 0;
+    size_t slot_ = 0;
+    uint64_t run_ = 0, seenRun_ = 0;
+    LONG64 seen_ = 0, taking_ = 0;
+};
+
+// The newest frame read straight into `pixels` (exactly w x h), and its
+// blurred copy into `blur` when it has one: for the main monitor's part,
+// which keeps no file open between frames (LockApp sleeps between locks).
+FrameReader::Result ReadNewestFrame(const std::wstring& path, uint32_t w, uint32_t h,
+                                    uint8_t* pixels, std::vector<uint8_t>* blur,
+                                    uint32_t& bw, uint32_t& bh, uint64_t& run,
+                                    uint64_t& seen) {
+    HANDLE file = OpenUserFile(path, GENERIC_READ,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL);
+    if (file == INVALID_HANDLE_VALUE)
+        return FrameReader::kGone;
+    auto readAt = [file](uint64_t offset, void* to, size_t bytes) {
+        auto* out = static_cast<uint8_t*>(to);
+        while (bytes) {
+            OVERLAPPED at{};
+            at.Offset = DWORD(offset);
+            at.OffsetHigh = DWORD(offset >> 32);
+            DWORD chunk = DWORD(std::min<size_t>(bytes, 1 << 24)), got = 0;
+            if (!ReadFile(file, out, chunk, &got, &at) || got != chunk)
+                return false;
+            out += chunk;
+            offset += chunk;
+            bytes -= chunk;
+        }
+        return true;
+    };
+    FrameReader::Result result = FrameReader::kNothing;
+    FrameHeader head{};
+    LARGE_INTEGER size{};
+    if (!readAt(0, &head, sizeof(head)) || !GetFileSizeEx(file, &size) ||
+        !FrameHeaderFits(head, uint64_t(size.QuadPart), w, h) || head.width != w ||
+        head.height != h || head.state != kFramesPlaying) {
+        result = FrameReader::kGone;
+    } else if (head.frames > 0 && (head.run != run || uint64_t(head.frames) != seen)) {
+        LONG64 n = head.frames;
+        size_t slot = FrameSlotBytes(head.width, head.height, head.blurWidth, head.blurHeight);
+        uint64_t offset = kFrameHead + uint64_t((n - 1) % kFrameSlots) * slot;
+        size_t bytes = size_t(w) * h * 4;
+        bool ok = readAt(offset, pixels, bytes);
+        if (ok && blur && head.blurWidth) {
+            blur->resize(size_t(head.blurWidth) * head.blurHeight * 4);
+            ok = readAt(offset + bytes, blur->data(), blur->size());
+        }
+        FrameHeader after{};
+        ok = ok && readAt(0, &after, sizeof(after)) && after.run == head.run &&
+             after.frames < n + 2;
+        if (ok) {
+            run = head.run;
+            seen = uint64_t(n);
+            bw = blur ? head.blurWidth : 0;
+            bh = blur ? head.blurHeight : 0;
+            result = FrameReader::kNew;
+        }
+    }
+    CloseHandle(file);
+    return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -1649,9 +2568,12 @@ class MappedFile {
     void* Open(const std::wstring& path, bool write, size_t need) {
         if (data_)
             return data_;
+        // Temporary: rewritten many times a second, it stays in memory
+        // rather than being written out to the disk again and again.
         file_ = OpenUserFile(path, write ? GENERIC_READ | GENERIC_WRITE : GENERIC_READ,
                              FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                             write ? OPEN_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL);
+                             write ? OPEN_ALWAYS : OPEN_EXISTING,
+                             write ? FILE_ATTRIBUTE_TEMPORARY : FILE_ATTRIBUTE_NORMAL);
         if (file_ == INVALID_HANDLE_VALUE) {
             file_ = nullptr;
             return nullptr;
@@ -1776,6 +2698,40 @@ enum LookSlot { kLookLockApp = 0, kLookLogonUI = 1 };
 // screen; Windows is fading LockApp's page (the copy with it) out or in.
 constexpr uint32_t kLookShown = 2, kLookFading = 4;
 
+// What the other monitors show: the zoom (around the main monitor's zoom
+// center, or a picture of its own around itself), how dark and blurred, and
+// the motion with the main picture's settle.
+struct SidesLook {
+    double zoomMain = 1, zoomOwn = 1, cx = 0, cy = 0, alpha = 0, blur = 0;
+    double moveX = 0, moveY = 0, settle = 1;
+};
+
+SidesLook MixLooks(const SidesLook& a, const SidesLook& b, double e) {
+    auto m = [e](double x, double y) { return x + (y - x) * e; };
+    return {m(a.zoomMain, b.zoomMain), m(a.zoomOwn, b.zoomOwn), m(a.cx, b.cx),
+            m(a.cy, b.cy),             m(a.alpha, b.alpha),     m(a.blur, b.blur),
+            m(a.moveX, b.moveX),       m(a.moveY, b.moveY),     m(a.settle, b.settle)};
+}
+
+bool SameLook(const SidesLook& a, const SidesLook& b) {
+    return std::abs(a.zoomMain - b.zoomMain) < 1e-5 && std::abs(a.zoomOwn - b.zoomOwn) < 1e-5 &&
+           std::abs(a.cx - b.cx) < 0.01 && std::abs(a.cy - b.cy) < 0.01 &&
+           std::abs(a.alpha - b.alpha) < 1e-3 && std::abs(a.blur - b.blur) < 1e-3 &&
+           std::abs(a.moveX - b.moveX) < 0.01 && std::abs(a.moveY - b.moveY) < 0.01 &&
+           std::abs(a.settle - b.settle) < 1e-4;
+}
+
+// The other monitors as the part drawing them shows them right now (the lock
+// screen helper, or LogonUI), written while its desktop is on screen. When
+// the other desktop comes on, its part starts from this: no jump at a switch.
+struct SharedSides {
+    LONG seq;  // Odd while being written.
+    uint32_t magic, pid, signIn;
+    SidesLook look;
+    uint64_t tick;
+};
+constexpr uint32_t kSidesMagic = 0x534D534C;  // "LSMS"
+
 class LookShare {
    public:
     bool Open(const std::wstring& dir) {
@@ -1783,9 +2739,40 @@ class LookShare {
             return true;
         if (dir.empty())
             return false;
-        data_ = static_cast<SharedLookSlot*>(
-            file_.Open(dir + L"look.bin", true, 2 * sizeof(SharedLookSlot)));
+        data_ = static_cast<SharedLookSlot*>(file_.Open(
+            dir + L"look.bin", true, 2 * sizeof(SharedLookSlot) + sizeof(SharedSides)));
+        sides_ = data_ ? reinterpret_cast<SharedSides*>(data_ + 2) : nullptr;
         return data_ != nullptr;
+    }
+
+    void WriteSides(bool signIn, const SidesLook& look) {
+        if (!sides_)
+            return;
+        InterlockedIncrement(&sides_->seq);
+        sides_->magic = kSidesMagic;
+        sides_->pid = GetCurrentProcessId();
+        sides_->signIn = signIn ? 1 : 0;
+        sides_->look = look;
+        sides_->tick = GetTickCount64();
+        InterlockedIncrement(&sides_->seq);
+    }
+
+    bool ReadSides(SharedSides& out) const {
+        if (!sides_)
+            return false;
+        for (int i = 0; i < 8; ++i) {
+            LONG before = *reinterpret_cast<const volatile LONG*>(&sides_->seq);
+            MemoryBarrier();
+            if (before & 1) {
+                YieldProcessor();
+                continue;
+            }
+            out = *const_cast<const SharedSides*>(sides_);
+            MemoryBarrier();
+            if (*reinterpret_cast<const volatile LONG*>(&sides_->seq) == before)
+                return out.magic == kSidesMagic;
+        }
+        return false;
     }
 
     void Write(int slot, bool hooked, double zoom, double dim, double cx, double cy,
@@ -1828,6 +2815,7 @@ class LookShare {
    private:
     MappedFile file_;
     SharedLookSlot* data_ = nullptr;
+    SharedSides* sides_ = nullptr;
 };
 
 // The mouse effect over the main monitor, sampled each frame by the part
@@ -1843,7 +2831,7 @@ struct SharedFxHeader {
     uint64_t tick;
 };
 constexpr uint32_t kFxMagic = 0x584D534C;  // "LSMX"
-constexpr size_t kFxMaxCells = 640 * 480;
+constexpr size_t kFxMaxCells = 1280 * 720;  // Very high on a 4K main monitor fits.
 
 class FxShare {
    public:
@@ -1937,6 +2925,10 @@ constexpr double kSignInZoom = 1.02;
 // How long the main picture takes to ease from Windows' fitted look to 1:1
 // once the mod has hold of it.
 constexpr double kSettleMs = 500;
+// When a desktop comes on (lock screen to password screen and back), how long
+// the other monitors take to go from what they showed on the other desktop to
+// this one's look (Windows' sign-in timeline: same length, same ease).
+constexpr double kHandoverMs = kRevealMs;
 // How much the tint layer darkens at full strength, until the main
 // monitor's part reads it live: Windows' backdrop is solid black at 0.45
 // (read live on Windows 11 26300).
@@ -2024,17 +3016,184 @@ struct Pane {
     bool gdiReady = false;
     D2D1_MATRIX_3X2_F gdiPlace{};
     float gdiAlpha = 1, gdiBlur = 0;
+    bool warmFailed = false;  // Direct2D couldn't start while hidden: on screen.
+    HDC memDc = nullptr;  // GDI's frame in memory (see PaintGdi).
+    HBITMAP memBitmap = nullptr;
+    HGDIOBJ memOld = nullptr;
+    int memW = 0, memH = 0;
+    // The picture as GDI shows it now (scaled, darkened), whole: while only
+    // the motion changes, a frame is a plain copy out of it.
+    HDC cacheDc = nullptr;
+    HBITMAP cacheBitmap = nullptr;
+    HGDIOBJ cacheOld = nullptr;
+    int cacheW = 0, cacheH = 0, cacheDark = -1;
+    bool cacheBlurred = false;
+    bool gdiShown = false;  // The window holds GDI's frame at (gdiX, gdiY).
+    int gdiX = 0, gdiY = 0;
+    // Drawn no faster than its monitor shows frames.
+    double periodMs = 1000.0 / 60, drawnAt = 0;
+    // The mouse effect's piece for this monitor, sampled once per effect step.
+    fx::Patch patch;
+    unsigned patchStep = ~0u;
+    int waterIndex = -1;  // Its sample in the water thread's output.
+    // A video: its newest frame (from the helper's frame file) is drawn in
+    // place of the picture (its first frame) once one has come.
+    bool video = false;
+    std::wstring framePath;
+    FrameReader frames;
+    bool videoOn = false;  // A frame has come since it showed.
+    com_ptr<ID2D1Bitmap> videoBitmap, videoBlurBitmap;
+    Image videoImage, videoBlurImage;  // GDI's copies (off screen), taken slower.
+    double videoAt = 0, videoGdiAt = 0;
 };
 
-bool PaintGdi(Pane& p, HDC dc) {
+// The picture GDI draws: the video's frame once one has come.
+const Image& PictureOf(const Pane& p) {
+    return p.videoOn && !p.videoImage.pixels.empty() ? p.videoImage : p.image;
+}
+const Image& BlurPictureOf(const Pane& p) {
+    return p.videoOn && !p.videoImage.pixels.empty() ? p.videoBlurImage : p.blurImage;
+}
+
+void FreeGdiCache(Pane& p) {
+    if (p.cacheDc && p.cacheOld)
+        SelectObject(p.cacheDc, p.cacheOld);
+    if (p.cacheBitmap)
+        DeleteObject(p.cacheBitmap);
+    if (p.cacheDc)
+        DeleteDC(p.cacheDc);
+    p.cacheDc = nullptr;
+    p.cacheBitmap = nullptr;
+    p.cacheOld = nullptr;
+    p.cacheW = p.cacheH = 0;
+    p.cacheDark = -1;
+}
+
+// GDI's copy of a pane's picture, built in memory and copied to the window in
+// one go, so a half-drawn frame never shows.
+void FreeGdiBuffer(Pane& p) {
+    if (p.memDc && p.memOld)
+        SelectObject(p.memDc, p.memOld);
+    if (p.memBitmap)
+        DeleteObject(p.memBitmap);
+    if (p.memDc)
+        DeleteDC(p.memDc);
+    p.memDc = nullptr;
+    p.memBitmap = nullptr;
+    p.memOld = nullptr;
+    p.memW = p.memH = 0;
+    FreeGdiCache(p);
+    p.gdiShown = false;
+}
+
+// GDI's look of the picture right now: its scale, and how dark.
+int GdiDark(const Pane& p) {
+    return int(std::lround(std::clamp(p.gdiAlpha, 0.0f, 1.0f) * 255));
+}
+bool GdiBlurred(const Pane& p) {
+    return p.gdiBlur > 0.5f && !BlurPictureOf(p).pixels.empty();
+}
+bool GdiCacheFits(const Pane& p) {
+    const auto& m = p.gdiPlace;
+    return p.cacheDc && p.cacheDark == GdiDark(p) && p.cacheBlurred == GdiBlurred(p) &&
+           p.cacheW == int(std::lround(p.fullWidth * m._11)) &&
+           p.cacheH == int(std::lround(p.fullHeight * m._22));
+}
+
+// The picture scaled and darkened once (the slow part); false if it can't.
+bool BuildGdiCache(Pane& p, HDC like) {
+    const auto& m = p.gdiPlace;
+    int w = int(std::lround(p.fullWidth * m._11)), h = int(std::lround(p.fullHeight * m._22));
+    if (w <= 0 || h <= 0 || w > 16384 || h > 16384)
+        return false;
+    FreeGdiCache(p);
+    bool blurred = GdiBlurred(p);
+    const Image& img = blurred ? BlurPictureOf(p) : PictureOf(p);
+    BITMAPINFO bmi{};
+    bmi.bmiHeader.biSize = sizeof(bmi.bmiHeader);
+    bmi.bmiHeader.biWidth = w;
+    bmi.bmiHeader.biHeight = -h;
+    bmi.bmiHeader.biPlanes = 1;
+    bmi.bmiHeader.biBitCount = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    p.cacheBitmap = CreateDIBSection(like, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    p.cacheDc = p.cacheBitmap ? CreateCompatibleDC(like) : nullptr;
+    if (!p.cacheDc || !bits) {
+        FreeGdiCache(p);
+        return false;
+    }
+    p.cacheOld = SelectObject(p.cacheDc, p.cacheBitmap);
+    BITMAPINFO src = bmi;
+    src.bmiHeader.biWidth = LONG(img.width);
+    src.bmiHeader.biHeight = -LONG(img.height);
+    SetStretchBltMode(p.cacheDc, blurred ? HALFTONE : COLORONCOLOR);
+    SetBrushOrgEx(p.cacheDc, 0, 0, nullptr);
+    StretchDIBits(p.cacheDc, 0, 0, w, h, 0, 0, int(img.width), int(img.height),
+                  img.pixels.data(), &src, DIB_RGB_COLORS, SRCCOPY);
+    GdiFlush();
+    int dark = GdiDark(p);
+    if (dark > 0) {
+        // Each pixel times (1 - darkness): black over it at that opacity.
+        uint32_t keep = uint32_t(256 - dark);
+        uint32_t* px = static_cast<uint32_t*>(bits);
+        for (size_t i = 0, n = size_t(w) * h; i < n; ++i) {
+            uint32_t c = px[i];
+            px[i] = (((c & 0x00FF00FFu) * keep >> 8) & 0x00FF00FFu) |
+                    ((((c >> 8) & 0x00FF00FFu) * keep) & 0xFF00FF00u);
+        }
+    }
+    p.cacheW = w;
+    p.cacheH = h;
+    p.cacheDark = dark;
+    p.cacheBlurred = blurred;
+    return true;
+}
+
+// The picture where it goes, darkened, drawn with GDI: as a pane shows (until
+// Direct2D's first frame), and while its desktop is hidden (Direct2D's frames
+// from a hidden desktop never reach the screen; GDI's do).
+bool PaintGdi(Pane& p, HDC dc, bool log = true) {
     if (!p.gdiReady || p.image.pixels.empty())
         return false;
     RECT r;
     GetClientRect(p.window, &r);
-    FillRect(dc, &r, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
-    if (p.gdiAlpha < 0.999f) {
-        bool blurred = p.gdiBlur > 0.5f && !p.blurImage.pixels.empty();
-        const Image& img = blurred ? p.blurImage : p.image;
+    if (r.right <= 0 || r.bottom <= 0)
+        return false;
+    const auto& place = p.gdiPlace;
+    int x = int(std::lround(place._31)), y = int(std::lround(place._32));
+    bool cached = p.gdiAlpha < 0.999f && (GdiCacheFits(p) || BuildGdiCache(p, dc));
+    // It covers the window (the margins see to that): one copy, straight on.
+    if (cached && x <= 0 && y <= 0 && x + p.cacheW >= r.right && y + p.cacheH >= r.bottom) {
+        BitBlt(dc, 0, 0, r.right, r.bottom, p.cacheDc, -x, -y, SRCCOPY);
+        GdiFlush();
+        static int quickLogs = 0;
+        if (log && quickLogs < 8) {
+            ++quickLogs;
+            Trace(L"Drawn with GDI until Direct2D's first frame: %ld,%ld, darkened %.0f%%",
+                  p.rect.left, p.rect.top, p.gdiAlpha * 100);
+        }
+        return true;
+    }
+    if (!p.memDc || p.memW != r.right || p.memH != r.bottom) {
+        FreeGdiBuffer(p);
+        p.memDc = CreateCompatibleDC(dc);
+        p.memBitmap = p.memDc ? CreateCompatibleBitmap(dc, r.right, r.bottom) : nullptr;
+        if (p.memBitmap) {
+            p.memOld = SelectObject(p.memDc, p.memBitmap);
+            p.memW = r.right;
+            p.memH = r.bottom;
+        } else {
+            FreeGdiBuffer(p);
+        }
+    }
+    HDC out = p.memDc ? p.memDc : dc;  // Straight to the window if no memory.
+    FillRect(out, &r, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+    if (cached) {
+        BitBlt(out, x, y, p.cacheW, p.cacheH, p.cacheDc, 0, 0, SRCCOPY);
+    } else if (p.gdiAlpha < 0.999f) {
+        bool blurred = GdiBlurred(p);
+        const Image& img = blurred ? BlurPictureOf(p) : PictureOf(p);
         BITMAPINFO bmi{};
         bmi.bmiHeader.biSize = sizeof(bmi.bmiHeader);
         bmi.bmiHeader.biWidth = LONG(img.width);
@@ -2043,9 +3202,9 @@ bool PaintGdi(Pane& p, HDC dc) {
         bmi.bmiHeader.biBitCount = 32;
         bmi.bmiHeader.biCompression = BI_RGB;
         const auto& m = p.gdiPlace;
-        SetStretchBltMode(dc, blurred ? HALFTONE : COLORONCOLOR);
-        SetBrushOrgEx(dc, 0, 0, nullptr);
-        StretchDIBits(dc, int(std::lround(m._31)), int(std::lround(m._32)),
+        SetStretchBltMode(out, blurred ? HALFTONE : COLORONCOLOR);
+        SetBrushOrgEx(out, 0, 0, nullptr);
+        StretchDIBits(out, int(std::lround(m._31)), int(std::lround(m._32)),
                       int(std::lround(p.fullWidth * m._11)), int(std::lround(p.fullHeight * m._22)),
                       0, 0, int(img.width), int(img.height), img.pixels.data(), &bmi,
                       DIB_RGB_COLORS, SRCCOPY);
@@ -2054,13 +3213,13 @@ bool PaintGdi(Pane& p, HDC dc) {
             one.bmiHeader = bmi.bmiHeader;
             one.bmiHeader.biWidth = one.bmiHeader.biHeight = 1;
             void* bits = nullptr;
-            HBITMAP black = CreateDIBSection(dc, &one, DIB_RGB_COLORS, &bits, nullptr, 0);
-            HDC mem = black ? CreateCompatibleDC(dc) : nullptr;
+            HBITMAP black = CreateDIBSection(out, &one, DIB_RGB_COLORS, &bits, nullptr, 0);
+            HDC mem = black ? CreateCompatibleDC(out) : nullptr;
             if (mem) {
                 *static_cast<uint32_t*>(bits) = 0;
                 HGDIOBJ old = SelectObject(mem, black);
                 BLENDFUNCTION blend{AC_SRC_OVER, 0, BYTE(std::lround(p.gdiAlpha * 255)), 0};
-                GdiAlphaBlend(dc, 0, 0, r.right, r.bottom, mem, 0, 0, 1, 1, blend);
+                GdiAlphaBlend(out, 0, 0, r.right, r.bottom, mem, 0, 0, 1, 1, blend);
                 SelectObject(mem, old);
                 DeleteDC(mem);
             }
@@ -2068,9 +3227,11 @@ bool PaintGdi(Pane& p, HDC dc) {
                 DeleteObject(black);
         }
     }
+    if (out != dc)
+        BitBlt(dc, 0, 0, r.right, r.bottom, out, 0, 0, SRCCOPY);
     GdiFlush();
     static int logs = 0;
-    if (logs < 8) {
+    if (log && logs < 8) {
         ++logs;
         Trace(L"Drawn with GDI until Direct2D's first frame: %ld,%ld, darkened %.0f%%",
               p.rect.left, p.rect.top, p.gdiAlpha * 100);
@@ -2170,7 +3331,11 @@ int MaxMargin(const RECT& r, const RECT& main) {
 class Stage {
    public:
     explicit Stage(bool signIn) : signIn_(signIn) {}
-    ~Stage() { Clear(); }
+    ~Stage() {
+        Clear();
+        if (waterWake_)
+            CloseHandle(waterWake_);
+    }
 
     void SetShare(MotionShare* share) { share_ = share; }
     // Where the main monitor's part reads the mouse effect.
@@ -2200,11 +3365,18 @@ class Stage {
         layout_ = Displays();
         mainRect_ = MainRect(layout_);
         mainScale_ = MainPictureScale(m, mainRect_);
-        sim_.Configure(fx::Kind(m.effect), m.box, m.effectStrength / 100.0);
+        sim_.Configure(fx::Kind(m.effect), m.box, m.effectStrength / 100.0,
+                       fx::Quality(m.effectQuality));
+        sim_.SetColors(m.effectColors);
         if (m.effect)
-            Trace(L"Mouse effect: %s, %d%%", fx::KindName(fx::Kind(m.effect)), m.effectStrength);
+            Trace(L"Mouse effect: %s, %d%%, quality %d, %zu own colors",
+                  fx::KindName(fx::Kind(m.effect)), m.effectStrength, m.effectQuality,
+                  m.effectColors.size());
         UpdateLook(true);
-        for (const auto& spec : m.panes) {
+        hasVideo_ = false;
+        lastVideoAt_ = 0;
+        for (size_t index = 0; index < m.panes.size(); ++index) {
+            const PaneSpec& spec = m.panes[index];
             if (spec.full.empty())
                 continue;
             bool present = false;
@@ -2220,13 +3392,31 @@ class Stage {
             // Windows' own picture isn't up. It moves and zooms as the main
             // picture does (around the main monitor, with its settle).
             if (spec.primary) {
-                if (EqualRect(&spec.rect, &mainRect_) && (cover_ = MakePane(spec, dir, true)))
+                if (EqualRect(&spec.rect, &mainRect_) && (cover_ = MakePane(spec, dir, true))) {
                     Trace(L"Main monitor cover ready");
+                    SetUpVideo(*cover_, spec, dir, m.gen, index);
+                }
                 continue;
             }
-            if (auto pane = MakePane(spec, dir, spec.aroundMain))
+            if (auto pane = MakePane(spec, dir, spec.aroundMain)) {
+                SetUpVideo(*pane, spec, dir, m.gen, index);
                 panes_.push_back(std::move(pane));
+            }
         }
+        // What the water thread samples: each pane, then the cover.
+        waterRects_.clear();
+        for (auto& p : panes_) {
+            p->waterIndex = int(waterRects_.size());
+            waterRects_.push_back(p->rect);
+        }
+        if (cover_) {
+            cover_->waterIndex = int(waterRects_.size());
+            waterRects_.push_back(cover_->rect);
+        }
+        waterOut_.assign(waterRects_.size(), fx::Patch{});
+        waterIn_.clear();
+        waterStep_ = waterSeen_ = 0;
+        waterActive_ = fxOn_ = false;
         lastTick_ = ClockMs();
         hadInput_ = false;
     }
@@ -2248,9 +3438,21 @@ class Stage {
         if (show == visible_)
             return;
         visible_ = show;
+        busyAt_ = ClockMs();
+        for (auto& p : panes_)
+            p->drawnAt = 0;
+        if (cover_)
+            cover_->drawnAt = 0;
         if (!show) {
-            for (auto& p : panes_)
+            StopWater();
+            LogFrames();
+            for (auto& p : panes_) {
                 ShowWindow(p->window, SW_HIDE);
+                FreeGdiBuffer(*p);
+                DropVideo(*p);  // The next lock starts from the first frame.
+            }
+            if (cover_)
+                DropVideo(*cover_);
             ShowCover(false, L"hidden");
             if (!signIn_)
                 entrance_ = kEntranceNo;
@@ -2279,11 +3481,13 @@ class Stage {
                                                                          : kEntranceNo;
         }
         extra_ = ExtraLevel(now);
+        handoverAt_ = 0;
         UpdateLook(true);
         // Until the main monitor's part moves it, hold still in the
         // middle, where Windows shows its picture.
         if (!mainLive_)
             motion_ = Motion{};
+        Compose(now);
         for (auto& p : panes_) {
             PrepareGdi(*p);
             SetWindowPos(p->window, HWND_TOPMOST, p->rect.left, p->rect.top,
@@ -2298,6 +3502,27 @@ class Stage {
             RenderAll();
         if (!panes_.empty())
             Trace(L"Shown, band %lu", WindowBand(panes_[0]->window));
+    }
+
+    // Before the first lock (the helper's windows still hidden): Direct2D's
+    // targets and pictures made now. The first ones take a while, longer with
+    // the processor busy; made at the lock, they held up its first frame.
+    // They're kept from one lock to the next anyway.
+    void Warm() {
+        if (visible_)
+            return;
+        double start = ClockMs();
+        int made = 0;
+        auto warm = [&](Pane& p) {
+            if (!p.target && Render(p, true))
+                ++made;
+        };
+        for (auto& p : panes_)
+            warm(*p);
+        if (cover_)
+            warm(*cover_);
+        if (made)
+            Trace(L"Direct2D ready before the lock: %d windows in %.0f ms", made, ClockMs() - start);
     }
 
     void Raise() {
@@ -2317,8 +3542,8 @@ class Stage {
     // Worth checking every frame: it moves, or the main monitor's part is
     // there to follow (its zoom and darkening can change any frame).
     bool Moves() const {
-        return manifest_.motion.on || mainAlive_ || sim_.kind() != fx::Kind::None ||
-               coverOn_ || entrance_ != kEntranceNo ||
+        return manifest_.motion.on || mainAlive_ || sim_.kind() != fx::Kind::None || hasVideo_ ||
+               coverOn_ || entrance_ != kEntranceNo || handoverAt_ > 0 ||
                (manifest_.extra != kExtraBoth && (manifest_.blur > 0 || manifest_.dim > 0));
     }
     bool Rendered() const { return rendered_; }
@@ -2331,15 +3556,25 @@ class Stage {
         if (!visible_)
             return false;
         double now = ClockMs(), elapsed = now - lastTick_;
-        lastTick_ = now;
+        lastTick_ = stepAt_ = now;
         POINT cursor{};
         bool input = GetCursorPos(&cursor) != FALSE;  // Fails off this desktop.
         if (input != onScreen_ && screenLogs_ < 40) {
             ++screenLogs_;
             Trace(input ? L"On screen" : L"Off screen");
         }
-        if (input && !onScreen_)
+        if (!input && onScreen_)
+            LogFrames();
+        // Anything going on keeps the loop at full rate (see Quiet).
+        if (input != onScreen_ || coverOn_ || entrance_ != kEntranceNo || handoverAt_ > 0 ||
+            (input && (cursor.x != lastCursor_.x || cursor.y != lastCursor_.y)))
+            busyAt_ = now;
+        if (input)
+            lastCursor_ = cursor;
+        if (input && !onScreen_) {
             onScreenAt_ = now;
+            framesLogged_ = 0;
+        }
         onScreen_ = input;
         if (cover_)
             UpdateCover(now, input);
@@ -2386,6 +3621,8 @@ class Stage {
                 MarkDirty();
             }
         }
+        if (input && !hadInput_)
+            StartHandover(now);
         hadInput_ = input;
         double level = ExtraLevel(now);
         bool extraChanged = std::abs(level - extra_) > 1e-4;
@@ -2393,21 +3630,27 @@ class Stage {
             extra_ = level;
             MarkDirty();
         }
-        // The mouse effect, one surface over every monitor.
+        // The mouse effect, one surface over every monitor, moved on by the
+        // water thread (see WaterLoop): it gets the pointer here each frame,
+        // and there's something new to draw when it has stepped.
         bool fxActive = false;
-        if (input && sim_.kind() != fx::Kind::None) {
-            bool was = sim_.Active();
-            fxActive = sim_.Step(cursor.x, cursor.y, true, elapsed / 1000.0);
-            if (was || fxActive) {
+        if (input && sim_.kind() != fx::Kind::None && StartWater()) {
+            AcquireSRWLockExclusive(&waterLock_);
+            WaterPoint point{double(cursor.x), double(cursor.y), elapsed / 1000.0};
+            if (waterIn_.size() < 64) {
+                waterIn_.push_back(point);
+            } else {
+                point.dt += waterIn_.back().dt;  // It's behind: the latest, all the time.
+                waterIn_.back() = point;
+            }
+            unsigned step = waterStep_;
+            fxActive = waterActive_;
+            ReleaseSRWLockExclusive(&waterLock_);
+            SetEvent(waterWake_);
+            if (step != waterSeen_ || fxActive != fxOn_) {
+                waterSeen_ = step;
+                fxOn_ = fxActive;
                 MarkDirty();
-                if (fxShare_) {
-                    if (fxActive) {
-                        sim_.Sample(mainRect_, mainPatch_);
-                        mainPatch_.x -= mainRect_.left;  // Main monitor px.
-                        mainPatch_.y -= mainRect_.top;
-                    }
-                    fxShare_->Write(mainPatch_, sim_.kind(), fxActive);
-                }
             }
         }
         bool changed = false;
@@ -2434,7 +3677,20 @@ class Stage {
         }
         if (input && share_)
             share_->Write(canMove ? motion_ : Motion{});
-        bool dirty = changed || lookChanged;
+        bool handing = handoverAt_ > 0;
+        if (handing)
+            MarkDirty();
+        // A video's new frames (each pane is drawn again when it's due).
+        bool videoNew = PollVideo(now, input);
+        bool videoPlaying = input && hasVideo_ && now - lastVideoAt_ < 250;
+        bool dirty = changed || lookChanged || handing || videoNew;
+        // Off screen: these windows hold what the other desktop's monitors
+        // show right now (the other part's), so the moment this desktop comes
+        // on they show the same thing; from there they ease to this one's.
+        SidesLook other;
+        bool haveOther = !input && OtherSides(other);
+        if (haveOther && (!otherDrawn_ || !SameLook(other, frame_)))
+            MarkDirty();
         for (auto& p : panes_)
             dirty = dirty || p->dirty;
         if (coverOn_)
@@ -2442,22 +3698,46 @@ class Stage {
         // Deciding whether the lock is coming on, or covering it: no Direct2D
         // yet (its first frame takes a while here and would hold the cover up
         // past its time). GDI drew the still picture; Direct2D takes over after.
-        if (entrance_ == kEntranceDeciding || (signIn_ && entrance_ == kEntranceOn))
+        if (entrance_ == kEntranceDeciding || (signIn_ && entrance_ == kEntranceOn)) {
+            if (input && look_)
+                look_->WriteSides(signIn_, frame_);
             return false;
-        // Off screen too (ten times a second), so the moment this desktop
-        // shows they're already right: never a frame left from before.
+        }
+        // Off screen too (with GDI, up to 20 times a second), so the moment
+        // this desktop shows they're already right: never a frame left from
+        // before.
         if (input) {
             hiddenRenderOff_ = false;
-            if (dirty)
+            otherDrawn_ = false;
+            if (dirty) {
+                Compose(now);
                 RenderAll();
+            }
+            // What's on these monitors now, for the other desktop's part.
+            if (look_)
+                look_->WriteSides(signIn_, frame_);
         } else if (dirty && !hiddenRenderOff_ && now >= nextHiddenRender_) {
-            nextHiddenRender_ = now + 100;
+            nextHiddenRender_ = now + 50;
+            if (haveOther)
+                frame_ = other;
+            else
+                Compose(now);
+            otherDrawn_ = haveOther;
             RenderAll(true);
         }
         bool revealing = signIn_ && phaseStart_ > 0 && now - phaseStart_ < kRevealMs + 50;
-        return input && (lookChanged || extraChanged || fxActive || revealing ||
-                         (canMove && (changed || StillMoving(motion_))));
+        // While a video plays, every frame on screen (its frames come
+        // between the monitor's).
+        bool moving = input && (lookChanged || extraChanged || fxActive || revealing || handing ||
+                                videoPlaying || (canMove && (changed || StillMoving(motion_))));
+        if (moving || dirty || fxActive || revealing)
+            busyAt_ = now;
+        return moving;
     }
+
+    // Nothing has changed for a second (pointer, look, motion, the other
+    // desktop's look): the loop can check less often.
+    bool Quiet() const { return ClockMs() - busyAt_ > 1000; }
 
     // Reads how the main monitor looks now; true when that changed.
     bool UpdateLook(bool force) {
@@ -2468,7 +3748,7 @@ class Stage {
         int page = g_pagePicture;
         double unknownSince = std::max(shownAt_, double(g_pageUnknownAt));
         // LogonUI covering the lock coming on: the picture as the lock
-        // screen starts (fitted, still), not Windows' black.
+        // screen starts (1:1, still), not Windows' black.
         bool rest = signIn_ && entrance_ == kEntranceOn;
         bool black = !rest && signIn_ &&
                      (page == 0 || (page < 0 && ClockMs() - unknownSince < 1500));
@@ -2507,12 +3787,14 @@ class Stage {
                 cy = std::clamp(s.centerY, 0.0, 1.0);
             }
         }
-        // Not moved by the mod: Windows shows the main picture (which has
-        // the travel margin) fitted to the monitor, a little smaller. Once
-        // hooked, the main one eases to 1:1 (settle 0 -> 1); these follow.
-        double settle = live && alive ? std::clamp(s.scale, 0.0, 1.0) : 0.0;
+        // Every part shows the picture 1:1, the main monitor's too: LockApp's
+        // copy from its first frame, LogonUI's from before it's drawn. Only
+        // LogonUI's, if taken while already on screen, eases from Windows'
+        // fitted look (a little smaller: the picture has the travel margin)
+        // to 1:1 (settle 0 -> 1); these follow it then.
+        double settle = live && alive ? std::clamp(s.scale, 0.0, 1.0) : 1.0;
         double fitted = 1.0 / std::max(1.0, mainScale_);
-        double spanZoom = zoom * (live ? fitted + (1 - fitted) * settle : fitted);
+        double spanZoom = zoom * (fitted + (1 - fitted) * settle);
         POINT center{LONG(mainRect_.left + cx * Width(mainRect_)),
                      LONG(mainRect_.top + cy * Height(mainRect_))};
         bool changed = force || std::abs(spanZoom - zoomMain_) > 1e-5 ||
@@ -2561,16 +3843,146 @@ class Stage {
     // offScreen: this desktop isn't showing; a failure there only stops
     // these early renders until it shows (no retry wait for later).
     void RenderAll(bool offScreen = false) {
+        if (offScreen) {
+            RenderHidden();
+            return;
+        }
+        // Each monitor no faster than it shows frames: a 60 Hz one beside a
+        // faster main monitor takes every third of these frames, not all.
+        double now = ClockMs();
+        auto due = [now](const Pane& p) {
+            return p.drawnAt <= 0 || now - p.drawnAt >= p.periodMs * 0.8;
+        };
+        bool first = false;
         for (auto& p : panes_)
-            if (!Render(*p, offScreen) && offScreen) {
-                hiddenRenderOff_ = true;
-                return;
+            if (due(*p) && Render(*p)) {
+                if (p == panes_.front())
+                    first = true;
+                p->drawnAt = now;
             }
-        if (coverOn_ && !Render(*cover_, offScreen) && offScreen)
-            hiddenRenderOff_ = true;
+        if (coverOn_ && due(*cover_) && Render(*cover_))
+            cover_->drawnAt = now;
+        if (first)
+            CountFrame(now, panes_.front()->periodMs);
+        landed_ = frame_;
+        // The first frames after this desktop came on, for the debug log:
+        // each one starts where the last left off.
+        if (!offScreen && !panes_.empty() && framesLogged_ < 12 && onScreenAt_ > 0 &&
+            frameLogs_ < 240) {
+            ++framesLogged_;
+            ++frameLogs_;
+            Trace(L"Frame %d, %.0f ms on: zoom %.4f, darkened %.1f%%, moved %.1f,%.1f%s",
+                  framesLogged_, ClockMs() - onScreenAt_, frame_.zoomMain, frame_.alpha * 100,
+                  frame_.moveX * frame_.settle, frame_.moveY * frame_.settle,
+                  handoverAt_ > 0 ? L" (from the other desktop's)" : L"");
+        }
+    }
+
+    // The debug log's frame count: how evenly the other monitors got frames
+    // while on screen (late: a frame came over 1.5 refreshes after the last).
+    void CountFrame(double now, double periodMs) {
+        FrameStats& s = stats_;
+        if (s.frames == 0)
+            s.since = now;
+        else {
+            double gap = now - s.last;
+            s.gapMax = std::max(s.gapMax, gap);
+            if (gap > periodMs * 1.5)
+                ++s.late;
+        }
+        s.periodMs = periodMs;
+        double work = stepAt_ > 0 ? now - stepAt_ : 0;  // The first frame can come before a Step.
+        s.workSum += work;
+        s.workMax = std::max(s.workMax, work);
+        ++s.frames;
+        s.last = now;
+        if (now - s.since >= 10000)
+            LogFrames();
+    }
+
+    void LogFrames() {
+        FrameStats& s = stats_;
+        if (s.frames > 1 && statLogs_ < 120) {
+            ++statLogs_;
+            double secs = std::max(0.001, (s.last - s.since) / 1000);
+            Trace(L"Frames on the other monitors: %d in %.1f s (%.0f a second, monitor %.0f Hz); "
+                  L"work %.1f ms a frame (most %.1f); late %d, longest gap %.0f ms",
+                  s.frames, secs, (s.frames - 1) / secs, 1000 / s.periodMs, s.workSum / s.frames,
+                  s.workMax, s.late, s.gapMax);
+        }
+        s = FrameStats{};
+    }
+
+    // This desktop hidden: Direct2D's frames never reach the screen from here
+    // (its swap chain is occluded and drops them, tested in Windows
+    // Sandbox), GDI's do. So the frame is painted with GDI, and is on these
+    // monitors the moment the desktop comes on. Direct2D's target and pictures
+    // are still made here once (the first take a while), so the first frame
+    // on screen is quick.
+    void RenderHidden() {
+        double now = ClockMs();
+        std::vector<Pane*> list;
+        for (auto& p : panes_)
+            list.push_back(p.get());
+        if (coverOn_)
+            list.push_back(cover_.get());
+        // A new zoom or darkness means scaling GDI's picture again (the slow
+        // part): at most 4 times a second (Windows' zoom runs only for half
+        // a second). Otherwise a frame is one copy. A frame put off keeps
+        // what landed, so a switch still starts from what's on the screen.
+        bool rebuild = false;
+        for (Pane* p : list) {
+            if (!p->target && !p->warmFailed && !Render(*p, true))
+                p->warmFailed = true;
+            auto place = p->gdiPlace;
+            float alpha = p->gdiAlpha, blur = p->gdiBlur;
+            p->gdiPlace = Place(*p);
+            p->gdiAlpha = DimAlpha();
+            p->gdiBlur = float(frame_.blur);
+            if (p->gdiAlpha < 0.999f && !GdiCacheFits(*p))
+                rebuild = true;
+            p->gdiPlace = place;
+            p->gdiAlpha = alpha;
+            p->gdiBlur = blur;
+        }
+        if (rebuild && now < nextGdiBuild_)
+            return;  // Still dirty: tried again on a later frame.
+        if (rebuild)
+            nextGdiBuild_ = now + 250;
+        bool painted = false;
+        for (Pane* pp : list) {
+            Pane& p = *pp;
+            PrepareGdi(p);
+            int x = int(std::lround(p.gdiPlace._31)), y = int(std::lround(p.gdiPlace._32));
+            // Exactly what the window holds already: nothing to paint.
+            if (p.gdiShown && GdiCacheFits(p) && x == p.gdiX && y == p.gdiY) {
+                p.dirty = false;
+                painted = true;
+                continue;
+            }
+            HDC dc = GetDC(p.window);
+            if (!dc)
+                continue;
+            if (PaintGdi(p, dc, false)) {
+                p.dirty = false;
+                p.gdiShown = true;
+                p.gdiX = x;
+                p.gdiY = y;
+                painted = true;
+            }
+            ReleaseDC(p.window, dc);
+        }
+        if (painted)
+            landed_ = frame_;
+        if (painted && !hiddenLogged_) {
+            hiddenLogged_ = true;
+            Trace(L"Off screen: drawn with GDI (zoom %.4f, darkened %.1f%%)", frame_.zoomMain,
+                  frame_.alpha * 100);
+        }
     }
 
     void Clear() {
+        StopWater();
         auto drop = [](Pane& p) {
             p.fx.Reset();
             p.place = nullptr;
@@ -2578,9 +3990,11 @@ class Stage {
             p.mix = nullptr;
             p.bitmap = nullptr;
             p.blurBitmap = nullptr;
+            DropVideo(p);
             p.dimBrush = nullptr;
             p.dc = nullptr;
             p.target = nullptr;
+            FreeGdiBuffer(p);
             if (p.window)
                 DestroyWindow(p.window);
         };
@@ -2602,6 +4016,122 @@ class Stage {
             p->dirty = true;
         if (cover_)
             cover_->dirty = true;
+    }
+
+    void SetUpVideo(Pane& p, const PaneSpec& spec, const std::wstring& dir, unsigned gen,
+                    size_t index) {
+        if (!spec.video)
+            return;
+        p.video = true;
+        p.framePath = dir + FrameFileName(gen, index);
+        hasVideo_ = true;
+    }
+
+    // Back to the picture (the video's first frame).
+    static void DropVideo(Pane& p) {
+        p.frames.Close();
+        p.videoBitmap = nullptr;
+        p.videoBlurBitmap = nullptr;
+        p.videoImage = Image{};
+        p.videoBlurImage = Image{};
+        if (p.videoOn)
+            FreeGdiCache(p);
+        p.videoOn = false;
+        p.videoAt = p.videoGdiAt = 0;
+        p.dirty = true;
+    }
+
+    // A frame into Direct2D's bitmaps, straight from the frame file.
+    bool UploadFrame(Pane& p, const FrameView& f) {
+        auto props = D2D1::BitmapProperties(
+            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE));
+        auto put = [&](com_ptr<ID2D1Bitmap>& b, const uint8_t* px, uint32_t w, uint32_t h) {
+            if (b) {
+                auto size = b->GetPixelSize();
+                if (size.width != w || size.height != h)
+                    b = nullptr;
+            }
+            HRESULT hr = b ? b->CopyFromMemory(nullptr, px, w * 4)
+                           : p.target->CreateBitmap(D2D1::SizeU(w, h), px, w * 4, props, b.put());
+            if (FAILED(hr))
+                b = nullptr;
+            return SUCCEEDED(hr);
+        };
+        if (!put(p.videoBitmap, f.pixels, f.w, f.h))
+            return false;
+        if (!f.blur || manifest_.blur <= 0 || !put(p.videoBlurBitmap, f.blur, f.bw, f.bh))
+            p.videoBlurBitmap = nullptr;
+        return true;
+    }
+
+    static void CopyFrame(const uint8_t* from, uint32_t w, uint32_t h, Image& to) {
+        to.width = w;
+        to.height = h;
+        to.pixels.resize(size_t(w) * h);
+        memcpy(to.pixels.data(), from, size_t(w) * h * 4);
+    }
+
+    // The video's newest frame for each pane that plays one. On screen it
+    // goes into Direct2D's bitmaps (drawn in place of the picture); off
+    // screen GDI draws, from a copy taken twice a second. True when there's
+    // something new to draw.
+    bool PollVideo(double now, bool onScreen) {
+        if (!hasVideo_)
+            return false;
+        bool any = false;
+        auto poll = [&](Pane& p) {
+            if (!p.video)
+                return;
+            // Nothing new for a while (paused with the display off): the
+            // file let go until frames come again; the last one stays.
+            if (p.frames.IsOpen() && p.videoAt > 0 && now - p.videoAt > 3000)
+                p.frames.Close();
+            if (!onScreen && now - p.videoGdiAt < kHiddenVideoMs)
+                return;
+            // Its bitmaps lost with Direct2D's target: the newest again.
+            if (onScreen && p.videoOn && !p.videoBitmap)
+                p.frames.Again();
+            FrameView f;
+            auto result = p.frames.Newest(p.framePath, UINT(p.fullWidth), UINT(p.fullHeight), f);
+            if (result == FrameReader::kGone) {
+                if (p.videoOn) {
+                    Trace(L"Video stopped at %ld,%ld; the picture again", p.rect.left,
+                          p.rect.top);
+                    DropVideo(p);
+                    any = true;
+                }
+                return;
+            }
+            if (result != FrameReader::kNew)
+                return;
+            if (!(onScreen && p.target && UploadFrame(p, f))) {
+                CopyFrame(f.pixels, f.w, f.h, p.videoImage);
+                if (f.blur && manifest_.blur > 0)
+                    CopyFrame(f.blur, f.bw, f.bh, p.videoBlurImage);
+                else
+                    p.videoBlurImage = Image{};
+                FreeGdiCache(p);
+                p.videoGdiAt = now;
+            }
+            if (!p.frames.Intact())
+                return;  // The helper came round to it: taken again next time.
+            if (!p.videoOn && videoLogs_ < 40) {
+                ++videoLogs_;
+                Trace(L"Video at %ld,%ld: %ux%u frames%s", p.rect.left, p.rect.top, f.w, f.h,
+                      f.blur ? L" (+ blurred)" : L"");
+            }
+            p.videoOn = true;
+            p.videoAt = now;
+            p.dirty = true;
+            any = true;
+        };
+        for (auto& p : panes_)
+            poll(*p);
+        if (cover_ && coverOn_)
+            poll(*cover_);
+        if (any)
+            lastVideoAt_ = now;
+        return any;
     }
 
     std::unique_ptr<Pane> MakePane(const PaneSpec& spec, const std::wstring& dir,
@@ -2630,6 +4160,9 @@ class Stage {
                      UINT(pane->fullWidth + kBlurShrink - 1) / kBlurShrink,
                      UINT(pane->fullHeight + kBlurShrink - 1) / kBlurShrink))
             Trace(L"Can't read %s", (dir + Widen(spec.blur)).c_str());
+        for (const auto& d : layout_)
+            if (EqualRect(&d.rect, &spec.rect))
+                pane->periodMs = 1000.0 / d.hz;
         pane->window = CreatePaneWindow(spec.rect, ThisModule());
         if (!pane->window) {
             Trace(L"Window failed for %ld,%ld: %lu", spec.rect.left, spec.rect.top,
@@ -2647,18 +4180,19 @@ class Stage {
 
     // Picture -> desktop (monitor plus margins, moved by the motion), zoomed
     // around the main monitor's center, -> this window.
+    // Drawn with frame_ (see Compose).
     D2D1::Matrix3x2F Place(const Pane& p) const {
-        bool moving = manifest_.motion.on;
-        double travel = p.aroundMain ? settle_ : 1.0;  // With the main one.
-        float ox = float(p.marginX + (moving ? motion_.x * travel : 0));
-        float oy = float(p.marginY + (moving ? motion_.y * travel : 0));
+        const SidesLook& f = frame_;
+        double travel = p.aroundMain ? f.settle : 1.0;  // With the main one.
+        float ox = float(p.marginX + f.moveX * travel);
+        float oy = float(p.marginY + f.moveY * travel);
         auto toDesktop = D2D1::Matrix3x2F::Translation(float(p.rect.left) - ox,
                                                        float(p.rect.top) - oy);
         // One picture across the monitors zooms around the main monitor's
         // zoom center; a picture of its own around itself.
-        float z = float(p.aroundMain ? zoomMain_ : zoomOwn_);
+        float z = float(p.aroundMain ? f.zoomMain : f.zoomOwn);
         D2D1_POINT_2F at = p.aroundMain
-                               ? D2D1::Point2F(float(center_.x), float(center_.y))
+                               ? D2D1::Point2F(float(f.cx), float(f.cy))
                                : D2D1::Point2F(float(p.rect.left + p.rect.right) / 2,
                                                float(p.rect.top + p.rect.bottom) / 2);
         auto toWindow =
@@ -2666,10 +4200,91 @@ class Stage {
         return toDesktop * D2D1::Matrix3x2F::Scale(z, z, at) * toWindow;
     }
 
+    // This part's own look right now.
+    SidesLook LiveLook() const {
+        SidesLook l;
+        l.zoomMain = zoomMain_;
+        l.zoomOwn = zoomOwn_;
+        l.cx = center_.x;
+        l.cy = center_.y;
+        double extra = std::clamp(manifest_.dim, 0, 80) / 100.0 * extra_;
+        l.alpha = 1.0 - (1.0 - extra) * (1.0 - std::clamp(dim_, 0.0, 1.0));
+        l.blur = manifest_.blur > 0 ? std::clamp(extra_, 0.0, 1.0) : 0;
+        l.moveX = manifest_.motion.on ? motion_.x : 0;
+        l.moveY = manifest_.motion.on ? motion_.y : 0;
+        l.settle = settle_;
+        return l;
+    }
+
+    // What to draw now (frame_): this part's own look, or, just after its
+    // desktop came on, on the way there from what the other desktop showed.
+    void Compose(double now) {
+        SidesLook live = LiveLook();
+        if (handoverAt_ > 0) {
+            double t = (now - handoverAt_) / kHandoverMs;
+            if (t < 1) {
+                frame_ = MixLooks(from_, live, CubicEaseOut(t));
+                return;
+            }
+            handoverAt_ = 0;
+        }
+        frame_ = live;
+    }
+
+    // The other part's monitors, if its desktop was on screen a moment ago.
+    bool OtherSides(SidesLook& out) const {
+        SharedSides s{};
+        if (!look_ || !look_->ReadSides(s) || s.pid == GetCurrentProcessId() ||
+            (s.signIn != 0) == signIn_ || GetTickCount64() - s.tick > 500)
+            return false;
+        // Checked like the look slots (the file is the user's; LogonUI reads it).
+        const SidesLook& l = s.look;
+        for (double v : {l.zoomMain, l.zoomOwn, l.cx, l.cy, l.alpha, l.blur, l.moveX, l.moveY,
+                         l.settle})
+            if (!std::isfinite(v))
+                return false;
+        out.zoomMain = std::clamp(l.zoomMain, 1.0, kMaxZoom);
+        out.zoomOwn = std::clamp(l.zoomOwn, 1.0, kMaxZoom);
+        out.cx = std::clamp(l.cx, double(mainRect_.left), double(mainRect_.right));
+        out.cy = std::clamp(l.cy, double(mainRect_.top), double(mainRect_.bottom));
+        out.alpha = std::clamp(l.alpha, 0.0, 1.0);
+        out.blur = std::clamp(l.blur, 0.0, 1.0);
+        out.moveX = std::clamp(l.moveX, -double(kMaxTravel), double(kMaxTravel));
+        out.moveY = std::clamp(l.moveY, -double(kMaxTravel), double(kMaxTravel));
+        out.settle = std::clamp(l.settle, 0.0, 1.0);
+        return true;
+    }
+
+    // This desktop just came on: the other monitors start from what they
+    // showed on the other desktop (lock screen or password screen) and ease
+    // to this one's look on Windows' sign-in timeline. No jump at a switch,
+    // either way, in any setting.
+    void StartHandover(double now) {
+        SidesLook other;
+        handoverAt_ = 0;
+        if (!OtherSides(other))
+            return;
+        // From what these windows hold (the other desktop's look, painted a
+        // moment ago while hidden), so the first frame drawn here follows on.
+        if (otherDrawn_)
+            other = landed_;
+        if (SameLook(other, LiveLook()))
+            return;
+        from_ = other;
+        handoverAt_ = now;
+        MarkDirty();
+        if (handoverLogs_ < 40) {
+            ++handoverLogs_;
+            Trace(L"From the %s's look (zoom %.3f, darkened %.0f%%) to this one's",
+                  signIn_ ? L"lock screen" : L"password screen", other.zoomMain,
+                  other.alpha * 100);
+        }
+    }
+
     void PrepareGdi(Pane& p) {
         p.gdiPlace = Place(p);
         p.gdiAlpha = DimAlpha();
-        p.gdiBlur = manifest_.blur > 0 ? float(std::clamp(extra_, 0.0, 1.0)) : 0;
+        p.gdiBlur = float(frame_.blur);
         p.gdiReady = true;
     }
 
@@ -2679,13 +4294,16 @@ class Stage {
         coverOn_ = on;
         Pane& c = *cover_;
         if (on) {
+            Compose(ClockMs());
             PrepareGdi(c);
             SetWindowPos(c.window, HWND_TOPMOST, c.rect.left, c.rect.top, Width(c.rect),
                          Height(c.rect), SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER);
             UpdateWindow(c.window);
             c.dirty = true;
+            c.drawnAt = 0;
         } else {
             ShowWindow(c.window, SW_HIDE);
+            FreeGdiBuffer(c);
         }
         if (coverLogs_ < 60) {
             ++coverLogs_;
@@ -2713,6 +4331,8 @@ class Stage {
                     entranceSeen_ = false;
                     UpdateLook(true);
                     extra_ = ExtraLevel(now);
+                    handoverAt_ = 0;
+                    Compose(now);
                     for (auto& p : panes_) {
                         PrepareGdi(*p);
                         RedrawWindow(p->window, nullptr, nullptr,
@@ -2790,11 +4410,8 @@ class Stage {
     }
 
     // Windows' darkening of the main monitor, copied, with the darken
-    // setting on top (as far as its timeline has come).
-    float DimAlpha() const {
-        double extra = std::clamp(manifest_.dim, 0, 80) / 100.0 * extra_;
-        return float(1.0 - (1.0 - extra) * (1.0 - std::clamp(dim_, 0.0, 1.0)));
-    }
+    // setting on top (as far as its timeline has come), as drawn now.
+    float DimAlpha() const { return float(std::clamp(frame_.alpha, 0.0, 1.0)); }
 
     bool Render(Pane& p, bool offScreen = false) {
         double now = ClockMs();
@@ -2840,27 +4457,32 @@ class Stage {
         if (SUCCEEDED(hr)) {
             p.target->BeginDraw();
             p.target->Clear(D2D1::ColorF(0, 0, 0, 1));
-            if (p.bitmap) {
+            // A video's newest frame in place of the picture, once one came.
+            ID2D1Bitmap* pic = p.videoBitmap ? p.videoBitmap.get() : p.bitmap.get();
+            ID2D1Bitmap* picBlur = p.videoBitmap ? p.videoBlurBitmap.get() : p.blurBitmap.get();
+            if (pic) {
                 auto place = Place(p);
                 const auto full = D2D1::RectF(0, 0, float(p.fullWidth), float(p.fullHeight));
-                float blur = manifest_.blur > 0 ? float(std::clamp(extra_, 0.0, 1.0)) : 0;
-                bool blurOn = p.blurBitmap && blur > 0.002f;
+                const auto size = pic->GetPixelSize();
+                const auto blurSize = picBlur ? picBlur->GetPixelSize() : D2D1::SizeU(1, 1);
+                float blur = float(std::clamp(frame_.blur, 0.0, 1.0));
+                bool blurOn = picBlur && blur > 0.002f;
                 bool drawn = false, blurDrawn = false;
-                if (sim_.Active() && p.dc) {
+                if (fxOn_ && p.dc) {
                     // The mouse effect works on the picture as placed here.
                     HRESULT fr = S_OK;
                     if (!p.place) {
                         fr = p.dc->CreateEffect(CLSID_D2D12DAffineTransform, p.place.put());
                         if (SUCCEEDED(fr)) {
-                            p.place->SetInput(0, p.bitmap.get());
                             D2D1_BORDER_MODE hard = D2D1_BORDER_MODE_HARD;
                             p.place->SetValue(D2D1_2DAFFINETRANSFORM_PROP_BORDER_MODE, hard);
                         }
                     }
                     if (SUCCEEDED(fr)) {
+                        p.place->SetInput(0, pic);
                         D2D1_MATRIX_3X2_F m =
-                            D2D1::Matrix3x2F::Scale(float(p.fullWidth) / p.image.width,
-                                                    float(p.fullHeight) / p.image.height) *
+                            D2D1::Matrix3x2F::Scale(float(p.fullWidth) / size.width,
+                                                    float(p.fullHeight) / size.height) *
                             place;
                         p.place->SetValue(D2D1_2DAFFINETRANSFORM_PROP_TRANSFORM_MATRIX, m);
                         com_ptr<ID2D1Image> placed;
@@ -2871,16 +4493,16 @@ class Stage {
                             if (!p.placeBlur &&
                                 SUCCEEDED(p.dc->CreateEffect(CLSID_D2D12DAffineTransform,
                                                              p.placeBlur.put()))) {
-                                p.placeBlur->SetInput(0, p.blurBitmap.get());
                                 D2D1_BORDER_MODE hard = D2D1_BORDER_MODE_HARD;
                                 p.placeBlur->SetValue(D2D1_2DAFFINETRANSFORM_PROP_BORDER_MODE, hard);
                             }
                             if (!p.mix)
                                 p.dc->CreateEffect(CLSID_D2D1ArithmeticComposite, p.mix.put());
                             if (p.placeBlur && p.mix) {
+                                p.placeBlur->SetInput(0, picBlur);
                                 D2D1_MATRIX_3X2_F mb =
-                                    D2D1::Matrix3x2F::Scale(float(p.fullWidth) / p.blurImage.width,
-                                                            float(p.fullHeight) / p.blurImage.height) *
+                                    D2D1::Matrix3x2F::Scale(float(p.fullWidth) / blurSize.width,
+                                                            float(p.fullHeight) / blurSize.height) *
                                     place;
                                 p.placeBlur->SetValue(D2D1_2DAFFINETRANSFORM_PROP_TRANSFORM_MATRIX, mb);
                                 // Input 0 is the "source" term: sharp x (1 - blur) + blurred x blur.
@@ -2893,7 +4515,21 @@ class Stage {
                                 blurDrawn = true;
                             }
                         }
-                        if (ID2D1Image* img = p.fx.Apply(p.dc.get(), placed.get(), sim_, p.rect)) {
+                        // The water thread's newest piece for this pane,
+                        // taken once per step.
+                        const bool fresh = p.patchStep != waterSeen_;
+                        if (fresh) {
+                            AcquireSRWLockShared(&waterLock_);
+                            if (p.waterIndex >= 0 && size_t(p.waterIndex) < waterOut_.size())
+                                p.patch = waterOut_[p.waterIndex];
+                            ReleaseSRWLockShared(&waterLock_);
+                            p.patchStep = waterSeen_;
+                        }
+                        if (ID2D1Image* img = p.fx.Apply(
+                                p.dc.get(), placed.get(), p.patch, sim_.kind(),
+                                D2D1::Matrix3x2F::Translation(-float(p.rect.left),
+                                                              -float(p.rect.top)),
+                                fresh)) {
                             p.dc->SetTransform(D2D1::Matrix3x2F::Identity());
                             p.dc->DrawImage(img);
                             drawn = true;
@@ -2903,14 +4539,14 @@ class Stage {
                 if (!drawn) {
                     blurDrawn = false;
                     p.target->SetTransform(place);
-                    p.target->DrawBitmap(p.bitmap.get(), full, 1.0f,
-                                         D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, nullptr);
+                    p.target->DrawBitmap(pic, full, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
+                                         nullptr);
                 }
                 // Blur fades in over it (a blurred copy, more opaque).
                 if (blurOn && !blurDrawn) {
                     p.target->SetTransform(place);
-                    p.target->DrawBitmap(p.blurBitmap.get(), full, blur,
-                                         D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, nullptr);
+                    p.target->DrawBitmap(picBlur, full, blur, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
+                                         nullptr);
                 }
                 p.target->SetTransform(D2D1::Matrix3x2F::Identity());
             }
@@ -2927,6 +4563,8 @@ class Stage {
             p.mix = nullptr;
             p.bitmap = nullptr;
             p.blurBitmap = nullptr;
+            p.videoBitmap = nullptr;
+            p.videoBlurBitmap = nullptr;
             p.dimBrush = nullptr;
             p.dc = nullptr;
             p.target = nullptr;
@@ -2949,6 +4587,8 @@ class Stage {
             p.mix = nullptr;
             p.bitmap = nullptr;
             p.blurBitmap = nullptr;
+            p.videoBitmap = nullptr;
+            p.videoBlurBitmap = nullptr;
             p.dimBrush = nullptr;
             p.dc = nullptr;
             p.target = nullptr;
@@ -2957,6 +4597,8 @@ class Stage {
         p.failures = 0;
         p.dirty = false;
         p.gdiReady = false;  // Direct2D has it now.
+        if (!offScreen)
+            FreeGdiBuffer(p);  // Needed again only while hidden.
         rendered_ = true;
         return true;
     }
@@ -2971,8 +4613,121 @@ class Stage {
     LookShare* look_ = nullptr;
     int lookSlot_ = kLookLockApp;
     FxShare* fxShare_ = nullptr;
+    // The mouse effect. While the water thread runs, only it touches sim_
+    // (kind() aside, which only Build changes, with the thread stopped).
     fx::Sim sim_;
-    fx::Patch mainPatch_;
+    struct WaterPoint {
+        double x, y, dt;
+    };
+    HANDLE waterThread_ = nullptr, waterWake_ = nullptr;
+    std::atomic<bool> waterStop_{false}, waterFailed_{false};
+    SRWLOCK waterLock_ = SRWLOCK_INIT;  // Guards the four below.
+    std::vector<WaterPoint> waterIn_;   // The pointer, frame by frame, not stepped yet.
+    std::vector<fx::Patch> waterOut_;   // The newest piece for each of waterRects_.
+    unsigned waterStep_ = 0;            // Counts the water thread's new pieces.
+    bool waterActive_ = false;          // Anything shows.
+    std::vector<RECT> waterRects_;      // Set by Build: each pane, then the cover.
+    unsigned waterSeen_ = 0;            // This thread's: the last waterStep_ read...
+    bool fxOn_ = false;                 // ...and waterActive_ with it.
+    double nextGdiBuild_ = 0;           // See RenderHidden.
+
+    // The water steps 60 times a second and is sampled for every monitor,
+    // 3-4 ms each time: on the drawing thread that made frames late, so it
+    // runs on its own, at the drawing's priority (above normal: ahead of busy
+    // programs; the thread is there only while the lock screen shows).
+    bool StartWater() {
+        if (waterThread_)
+            return true;
+        if (waterFailed_)
+            return false;
+        if (!waterWake_)
+            waterWake_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        if (waterWake_)
+            waterThread_ = CreateThread(nullptr, 0, WaterMain, this, 0, nullptr);
+        if (!waterThread_) {
+            waterFailed_ = true;
+            Trace(L"Mouse effect off: no thread for it");
+        }
+        return waterThread_ != nullptr;
+    }
+
+    void StopWater() {
+        if (!waterThread_)
+            return;
+        waterStop_ = true;
+        SetEvent(waterWake_);
+        WaitForSingleObject(waterThread_, INFINITE);  // Never waits on this thread.
+        CloseHandle(waterThread_);
+        waterThread_ = nullptr;
+        waterStop_ = false;
+        waterIn_.clear();
+    }
+
+    static DWORD WINAPI WaterMain(void* self) {
+        static_cast<Stage*>(self)->WaterLoop();
+        return 0;
+    }
+
+    void WaterLoop() {
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
+        try {
+            std::vector<WaterPoint> points;
+            std::vector<fx::Patch> pieces(waterRects_.size());
+            fx::Patch mainPiece;
+            bool wasActive = sim_.Active();
+            while (!waterStop_) {
+                // Set with each point and by StopWater: nothing to do otherwise.
+                WaitForSingleObject(waterWake_, INFINITE);
+                AcquireSRWLockExclusive(&waterLock_);
+                points.swap(waterIn_);
+                ReleaseSRWLockExclusive(&waterLock_);
+                if (waterStop_ || points.empty())
+                    continue;
+                bool advanced = false, active = wasActive;
+                for (const auto& p : points) {
+                    active = sim_.Step(p.x, p.y, true, p.dt);
+                    advanced = advanced || sim_.Advanced();
+                }
+                points.clear();
+                if (!advanced && active == wasActive)
+                    continue;
+                wasActive = active;
+                // The main monitor's part first (the one most looked at).
+                if (fxShare_) {
+                    if (active) {
+                        sim_.Sample(mainRect_, mainPiece);
+                        mainPiece.x -= mainRect_.left;  // Main monitor px.
+                        mainPiece.y -= mainRect_.top;
+                    }
+                    fxShare_->Write(mainPiece, sim_.kind(), active);
+                }
+                if (active)
+                    for (size_t i = 0; i < pieces.size(); ++i)
+                        sim_.Sample(waterRects_[i], pieces[i]);
+                AcquireSRWLockExclusive(&waterLock_);
+                if (active)
+                    waterOut_.swap(pieces);
+                ++waterStep_;
+                waterActive_ = active;
+                ReleaseSRWLockExclusive(&waterLock_);
+            }
+        } catch (...) {
+            // Out of memory: the effect stops, the rest goes on.
+            AcquireSRWLockExclusive(&waterLock_);
+            waterActive_ = false;
+            ++waterStep_;
+            ReleaseSRWLockExclusive(&waterLock_);
+            waterFailed_ = true;
+        }
+    }
+    struct FrameStats {
+        int frames = 0, late = 0;
+        double since = 0, last = 0, workSum = 0, workMax = 0, gapMax = 0, periodMs = 16.7;
+    } stats_;
+    int statLogs_ = 0;
+    double stepAt_ = 0;     // When this Step began.
+    double busyAt_ = 0;     // Last time anything changed (see Quiet).
+    POINT lastCursor_{};
     double phaseStart_ = 0, extra_ = 0;
     ProcessWatch watch_;
     Motion motion_;
@@ -2982,6 +4737,13 @@ class Stage {
     double zoomMain_ = 1.0, zoomOwn_ = 1.0, dim_ = 0;  // In use now.
     double settle_ = 1.0;  // The main picture's settle (motion scales with it).
     POINT center_{};
+    SidesLook frame_;          // As drawn (see Compose).
+    SidesLook from_;           // What the other desktop showed (handover).
+    SidesLook landed_;         // Last drawn where it shows (see RenderHidden).
+    bool hiddenLogged_ = false;
+    double handoverAt_ = 0;    // When this desktop came on; 0 = no handover.
+    bool otherDrawn_ = false;  // Off screen: drawn with the other part's look.
+    int handoverLogs_ = 0, framesLogged_ = 0, frameLogs_ = 0;
     bool mainLive_ = false, mainAlive_ = false, heldLogged_ = false, noPicture_ = false;
     double lastTick_ = 0, shownAt_ = 0, lastInputAt_ = 0;
     double regainAt_ = 0;                          // This desktop came on screen.
@@ -2999,6 +4761,9 @@ class Stage {
     double entranceAt_ = 0, onScreenAt_ = 0, lockShownAt_ = 0, fadingAt_ = 0;
     bool lockShown_ = false, lockFading_ = false;  // What LockApp tells.
     bool visible_ = false, rendered_ = false, hadInput_ = false, missing_ = false;
+    bool hasVideo_ = false;    // A pane (or the cover) plays a video.
+    double lastVideoAt_ = 0;   // When a new frame last came.
+    int videoLogs_ = 0;
 };
 
 void RegisterPaneClass() {
@@ -3036,6 +4801,8 @@ struct Config {
     int blur = 0;  // 0..5.
     int dim = 0, extra = kExtraSignIn;
     int effect = 0, effectStrength = 50;  // fx::Kind, %.
+    int effectQuality = int(fx::Quality::Default);
+    std::vector<uint32_t> effectColors;
 };
 
 // Blur level (0..5) as a Gaussian sigma in px, for a main monitor this tall:
@@ -3049,11 +4816,13 @@ Config ReadConfig() {
     c.mode = StringSetting(L"wallpaper");
     c.spanImage = NormalizePath(StringSetting(L"spanImage"));
     for (int i = 0; i < 16; ++i) {
+        std::wstring monitor = NormalizePath(StringSetting(L"images[%d].monitor", i));
         std::wstring image = NormalizePath(StringSetting(L"images[%d].image", i));
-        if (image.empty())
+        // An entry with neither ends the list. One without media keeps its
+        // monitor on the Windows wallpaper.
+        if (monitor.empty() && image.empty())
             break;
-        c.images.emplace_back(NormalizePath(StringSetting(L"images[%d].monitor", i)),
-                              image);
+        c.images.emplace_back(std::move(monitor), std::move(image));
     }
     c.motion = StringSetting(L"motion");
     c.blur = std::clamp(_wtoi(StringSetting(L"blur").c_str()), 0, 5);
@@ -3062,7 +4831,28 @@ Config ReadConfig() {
     c.extra = extra == L"lock" ? kExtraLock : extra == L"both" ? kExtraBoth : kExtraSignIn;
     c.effect = int(fx::KindFromName(StringSetting(L"mouseEffect")));
     c.effectStrength = std::clamp(Wh_GetIntSetting(L"effectStrength"), 10, 100);
+    c.effectQuality = int(fx::QualityFromName(StringSetting(L"effectQuality")));
+    for (int i = 0; i < 16; ++i) {
+        std::wstring text = StringSetting(L"effectColors[%d]", i);
+        if (!fx::ParseColors(text, c.effectColors))
+            Trace(L"Smoke and fire colors: couldn't read all of \"%s\" (#RRGGBB, #RGB or "
+                  L"rgb(r, g, b))",
+                  text.c_str());
+    }
+    if (c.effectColors.size() > 16)
+        c.effectColors.resize(16);
     return c;
+}
+
+// Own colors as they go into the settings' signature.
+std::wstring ColorsText(const std::vector<uint32_t>& colors) {
+    std::wstring text;
+    wchar_t one[16];
+    for (uint32_t c : colors) {
+        swprintf(one, 16, L",%06x", c & 0xFFFFFFu);
+        text += one;
+    }
+    return text;
 }
 
 MotionParams ResolveMotion(const Config& c) {
@@ -3155,6 +4945,84 @@ std::vector<Source> WindowsSources(const std::vector<Display>& displays) {
     return out;
 }
 
+// A Monitor field without its note: "Display 2 (HP M27h)" is "Display 2".
+std::wstring WithoutNote(std::wstring s) {
+    if (!s.empty() && s.back() == L')')
+        if (size_t open = s.rfind(L'('); open != std::wstring::npos)
+            s.erase(open);
+    size_t first = s.find_first_not_of(L' ');
+    if (first == std::wstring::npos)
+        return L"";
+    return s.substr(first, s.find_last_not_of(L' ') - first + 1);
+}
+// "Display 2", "Display2" or "Monitor 2": 2. Zero when it isn't one.
+int Ordinal(const std::wstring& s) {
+    for (const wchar_t* word : {L"display", L"monitor"}) {
+        size_t at = wcslen(word);
+        if (s.size() <= at || _wcsnicmp(s.c_str(), word, at))
+            continue;
+        while (at < s.size() && s[at] == L' ')
+            ++at;
+        int number = 0;
+        for (; at < s.size(); ++at) {
+            if (s[at] < L'0' || s[at] > L'9' || number > 999)
+                return 0;
+            number = number * 10 + (s[at] - L'0');
+        }
+        return number;
+    }
+    return 0;
+}
+// Takes the next monitor without an entry (see NamedMonitor).
+constexpr int kNextFree = -2;
+// The monitor a Monitor field names: "Display 2" counts as Displays() sorts
+// them (the main monitor first, then left to right); "main" and the device
+// name ("\\.\DISPLAY2") name one wherever it sits. -1: none connected.
+// kNextFree: empty, or a name of your own.
+int NamedMonitor(const std::wstring& field, const std::vector<Display>& displays) {
+    std::wstring s = WithoutNote(field);
+    if (s.empty())
+        return kNextFree;
+    if (int number = Ordinal(s))
+        return size_t(number) <= displays.size() ? number - 1 : -1;
+    const bool main = !_wcsicmp(s.c_str(), L"main");
+    const bool device = s.rfind(L"\\\\.\\", 0) == 0;
+    for (size_t k = 0; k < displays.size(); ++k)
+        if ((main && displays[k].primary) ||
+            (device && !_wcsicmp(s.c_str() + 4, displays[k].device.c_str())))
+            return int(k);
+    return main || device ? -1 : kNextFree;
+}
+// Which monitor each Per-monitor media entry goes to (-1: none). Entries that
+// name a monitor go first, so a name of your own can't take it; within each
+// kind the first entry wins.
+std::vector<int> AssignMonitors(const std::vector<std::wstring>& fields,
+                                const std::vector<Display>& displays) {
+    std::vector<int> at(fields.size(), -1);
+    std::vector<bool> taken(displays.size());
+    for (size_t i = 0; i < fields.size(); ++i) {
+        int k = NamedMonitor(fields[i], displays);
+        if (k >= 0 && !taken[size_t(k)]) {
+            taken[size_t(k)] = true;
+            at[i] = k;
+        } else if (k == kNextFree) {
+            at[i] = kNextFree;
+        }
+    }
+    for (size_t i = 0; i < fields.size(); ++i) {
+        if (at[i] != kNextFree)
+            continue;
+        at[i] = -1;
+        for (size_t k = 0; k < displays.size(); ++k)
+            if (!taken[k]) {
+                taken[k] = true;
+                at[i] = int(k);
+                break;
+            }
+    }
+    return at;
+}
+
 std::vector<Source> PlanSources(const Config& c,
                                 const std::vector<Display>& displays) {
     std::vector<Source> windows = WindowsSources(displays);
@@ -3168,31 +5036,16 @@ std::vector<Source> PlanSources(const Config& c,
     }
     if (c.mode != L"each")
         return windows;
+    std::vector<std::wstring> fields;
+    for (const auto& entry : c.images)
+        fields.push_back(entry.first);
+    const std::vector<int> at = AssignMonitors(fields, displays);
     std::vector<Source> out = windows;
-    std::vector<bool> taken(displays.size());
-    for (const auto& [selector, image] : c.images) {
-        int index = -1;
-        if (selector.empty()) {
-            for (size_t k = 0; k < displays.size() && index < 0; ++k)
-                if (!taken[k])
-                    index = int(k);
-        } else if (!_wcsicmp(selector.c_str(), L"main")) {
-            for (size_t k = 0; k < displays.size(); ++k)
-                if (displays[k].primary)
-                    index = int(k);
-        } else {
-            std::wstring name = selector;
-            if (name.rfind(L"\\\\.\\", 0) == 0)
-                name = name.substr(4);
-            for (size_t k = 0; k < displays.size(); ++k)
-                if (!_wcsicmp(name.c_str(), displays[k].device.c_str()))
-                    index = int(k);
-        }
-        if (index < 0 || taken[size_t(index)])
+    for (size_t i = 0; i < at.size(); ++i) {
+        if (at[i] < 0 || c.images[i].second.empty())
             continue;
-        taken[size_t(index)] = true;
-        out[size_t(index)].path = image;
-        out[size_t(index)].fit = Fit::Fill;
+        out[size_t(at[i])].path = c.images[i].second;
+        out[size_t(at[i])].fit = Fit::Fill;
     }
     return out;
 }
@@ -3219,7 +5072,360 @@ std::wstring FileInfo(const std::wstring& path) {
 struct Decoded {
     com_ptr<IWICBitmapSource> bitmap;
     UINT width = 0, height = 0;
+    bool video = false;  // The first frame of a video.
 };
+
+// ---- Media Foundation's player (the helper only: preparation and playback;
+// LogonUI and LockApp never open a video).
+
+// A player's errors, told on Media Foundation's own threads.
+class VideoEvents final : public IMFMediaEngineNotify {
+   public:
+    std::atomic<HRESULT> error{S_OK};
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** out) override {
+        if (!out)
+            return E_POINTER;
+        if (riid == __uuidof(IUnknown) || riid == __uuidof(IMFMediaEngineNotify)) {
+            *out = static_cast<IMFMediaEngineNotify*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&refs_); }
+    ULONG STDMETHODCALLTYPE Release() override {
+        ULONG left = InterlockedDecrement(&refs_);
+        if (!left)
+            delete this;
+        return left;
+    }
+    HRESULT STDMETHODCALLTYPE EventNotify(DWORD event, DWORD_PTR, DWORD param2) override {
+        if (event == MF_MEDIA_ENGINE_EVENT_ERROR)
+            error = param2 ? static_cast<HRESULT>(param2) : E_FAIL;
+        return S_OK;
+    }
+
+   private:
+    LONG refs_ = 1;
+};
+
+// A Direct3D device for the player (it decodes on the GPU) and for what's
+// done with its frames.
+struct VideoDevice {
+    com_ptr<ID3D11Device> d3d;
+    com_ptr<ID3D11DeviceContext> imm;
+    com_ptr<ID3D10Multithread> lock;  // Media Foundation's threads use it too.
+    com_ptr<IMFDXGIDeviceManager> manager;
+
+    HRESULT Create() {
+        HRESULT hr = E_FAIL;
+        for (UINT flags : {UINT(D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT),
+                           UINT(D3D11_CREATE_DEVICE_BGRA_SUPPORT)}) {
+            hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, nullptr, 0,
+                                   D3D11_SDK_VERSION, d3d.put(), nullptr, imm.put());
+            if (SUCCEEDED(hr))
+                break;
+        }
+        if (SUCCEEDED(hr))
+            hr = d3d->QueryInterface(IID_PPV_ARGS(lock.put()));
+        UINT token = 0;
+        if (SUCCEEDED(hr)) {
+            lock->SetMultithreadProtected(TRUE);
+            hr = MFCreateDXGIDeviceManager(&token, manager.put());
+        }
+        if (SUCCEEDED(hr))
+            hr = manager->ResetDevice(d3d.get(), token);
+        return hr;
+    }
+
+    com_ptr<ID3D11Texture2D> Texture(UINT w, UINT h, bool staging) {
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = w;
+        desc.Height = h;
+        desc.MipLevels = desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = staging ? D3D11_USAGE_STAGING : D3D11_USAGE_DEFAULT;
+        desc.BindFlags = staging ? 0 : D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+        desc.CPUAccessFlags = staging ? D3D11_CPU_ACCESS_READ : 0;
+        com_ptr<ID3D11Texture2D> texture;
+        if (FAILED(d3d->CreateTexture2D(&desc, nullptr, texture.put())))
+            texture = nullptr;
+        return texture;
+    }
+};
+
+// A muted, looping Media Foundation player for a video file, on
+// `manager`'s device (frame-server mode: nothing shows by itself).
+HRESULT OpenVideoEngine(IMFDXGIDeviceManager* manager, const std::wstring& path,
+                        com_ptr<IMFMediaEngine>& engine, VideoEvents*& events) {
+    com_ptr<IMFMediaEngineClassFactory> factory;
+    com_ptr<IMFAttributes> attributes;
+    HRESULT hr = CoCreateInstance(CLSID_MFMediaEngineClassFactory, nullptr, CLSCTX_INPROC_SERVER,
+                                  IID_PPV_ARGS(factory.put()));
+    if (SUCCEEDED(hr))
+        hr = MFCreateAttributes(attributes.put(), 3);
+    if (SUCCEEDED(hr)) {
+        events = new VideoEvents();
+        attributes->SetUnknown(MF_MEDIA_ENGINE_DXGI_MANAGER, manager);
+        attributes->SetUnknown(MF_MEDIA_ENGINE_CALLBACK, events);
+        attributes->SetUINT32(MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM);
+        hr = factory->CreateInstance(0, attributes.get(), engine.put());
+    }
+    com_ptr<IMFMediaEngineEx> ex;
+    com_ptr<IMFByteStream> stream;
+    if (SUCCEEDED(hr))
+        hr = engine->QueryInterface(IID_PPV_ARGS(ex.put()));
+    if (SUCCEEDED(hr))
+        hr = MFCreateFile(MF_ACCESSMODE_READ, MF_OPENMODE_FAIL_IF_NOT_EXIST, MF_FILEFLAGS_NONE,
+                          path.c_str(), stream.put());
+    if (SUCCEEDED(hr)) {
+        engine->SetMuted(TRUE);
+        // Its own loop only when the next play isn't ready (see VideoPlayer).
+        engine->SetLoop(TRUE);
+        engine->SetPreload(MF_MEDIA_ENGINE_PRELOAD_AUTOMATIC);
+        // The path tells Media Foundation the container by its extension.
+        BSTR url = SysAllocString(path.c_str());
+        hr = url ? ex->SetSourceFromByteStream(stream.get(), url) : E_OUTOFMEMORY;
+        SysFreeString(url);
+    }
+    return hr;
+}
+
+void CloseVideoEngine(com_ptr<IMFMediaEngine>& engine, VideoEvents*& events) {
+    if (engine)
+        engine->Shutdown();
+    engine = nullptr;
+    if (events)
+        events->Release();
+    events = nullptr;
+}
+
+// Making a player takes 2-20 ms: the loop's next one is made on a thread of
+// its own, so frames keep coming meanwhile.
+struct VideoOpening {
+    std::wstring path;
+    com_ptr<IMFDXGIDeviceManager> manager;
+    com_ptr<IMFMediaEngine> engine;
+    VideoEvents* events = nullptr;
+    HRESULT result = E_PENDING;
+    HANDLE thread = nullptr;
+
+    static DWORD WINAPI Main(void* self) {
+        auto* job = static_cast<VideoOpening*>(self);
+        HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        job->result = OpenVideoEngine(job->manager.get(), job->path, job->engine, job->events);
+        if (FAILED(job->result))
+            CloseVideoEngine(job->engine, job->events);
+        if (SUCCEEDED(co))
+            CoUninitialize();
+        return 0;
+    }
+};
+
+// One video file, muted and looping, its frames taken as they're due.
+// Looping is gapless: Media Foundation's own loop seeks back to the start and
+// restarts the decoder, a frozen frame of ~90 ms. Instead, two seconds before
+// the end a second player opens (made on a thread of its own, it loads in the
+// background); a frame before the end it starts, and its first frame takes
+// over (Tick). Two players only for those last seconds. Should the next not
+// be ready in time, this one loops the old way and the next waits for the
+// following end.
+struct VideoPlayer {
+    std::wstring path;
+    com_ptr<IMFMediaEngine> engine;
+    VideoEvents* events = nullptr;
+    bool failed = false;
+    com_ptr<IMFMediaEngine> next;  // The loop's next play.
+    VideoEvents* nextEvents = nullptr;
+    VideoOpening* opening = nullptr;  // Making `next`.
+    bool nextPlaying = false, nextFailed = false;
+
+    VideoPlayer() = default;
+    VideoPlayer(const VideoPlayer&) = delete;
+    VideoPlayer& operator=(const VideoPlayer&) = delete;
+    ~VideoPlayer() { Close(); }
+
+    HRESULT Open(VideoDevice& device, const std::wstring& file) {
+        path = file;
+        manager_ = device.manager;
+        HRESULT hr = OpenVideoEngine(device.manager.get(), path, engine, events);
+        if (FAILED(hr))
+            Close();
+        return hr;
+    }
+
+    void Run(bool on) {
+        for (IMFMediaEngine* e : {engine.get(), nextPlaying ? next.get() : nullptr})
+            if (e)
+                on ? e->Play() : e->Pause();
+    }
+
+    // Each check while it plays: the loop's next play opened, started and,
+    // with its first frame, taking over. True with a new frame (pts).
+    bool Tick(LONGLONG* pts) {
+        Ahead();
+        if (nextPlaying && next->OnVideoStreamTick(pts) == S_OK) {
+            std::swap(engine, next);
+            std::swap(events, nextEvents);
+            CloseVideoEngine(next, nextEvents);
+            nextPlaying = false;
+            return true;
+        }
+        return engine->OnVideoStreamTick(pts) == S_OK;
+    }
+
+    void Close() {
+        Finish(true);  // Only ever a few ms.
+        CloseVideoEngine(next, nextEvents);
+        CloseVideoEngine(engine, events);
+        nextPlaying = false;
+    }
+
+   private:
+    void Ahead() {
+        if (nextFailed || !manager_)
+            return;
+        if (opening && !Finish(false))
+            return;
+        double length = engine->GetDuration(), at = engine->GetCurrentTime();
+        if (!std::isfinite(length) || length < 3 || !std::isfinite(at))
+            return;
+        if (!next) {
+            if (at > length - 2.0 && at < length - 0.5) {
+                auto* job = new VideoOpening;
+                job->path = path;
+                job->manager = manager_;
+                job->thread = CreateThread(nullptr, 0, VideoOpening::Main, job, 0, nullptr);
+                if (job->thread) {
+                    opening = job;
+                } else {
+                    delete job;
+                    nextFailed = true;
+                }
+            }
+            return;
+        }
+        if (nextEvents->error != S_OK) {
+            CloseVideoEngine(next, nextEvents);
+            nextFailed = true;
+            return;
+        }
+        if (!nextPlaying && at >= length - 0.025 &&
+            next->GetReadyState() >= MF_MEDIA_ENGINE_READY_HAVE_CURRENT_DATA) {
+            next->Play();
+            nextPlaying = true;
+        }
+    }
+
+    // Done (or, with `wait`, once done): its player, if it made one, is next.
+    bool Finish(bool wait) {
+        if (!opening)
+            return true;
+        if (WaitForSingleObject(opening->thread, wait ? INFINITE : 0) != WAIT_OBJECT_0)
+            return false;
+        CloseHandle(opening->thread);
+        if (SUCCEEDED(opening->result)) {
+            next = opening->engine;
+            nextEvents = opening->events;
+        } else {
+            nextFailed = true;
+        }
+        delete opening;
+        opening = nullptr;
+        return true;
+    }
+
+    com_ptr<IMFDXGIDeviceManager> manager_;
+};
+
+// A texture's pixels (BGRA, made opaque: the player leaves alpha as it
+// likes), w x h, tightly packed into `to`.
+void CopyOpaque(const D3D11_MAPPED_SUBRESOURCE& mapped, UINT w, UINT h, uint8_t* to) {
+    for (UINT y = 0; y < h; ++y) {
+        auto* from = reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(mapped.pData) +
+                                                       size_t(y) * mapped.RowPitch);
+        auto* row = reinterpret_cast<uint32_t*>(to + size_t(y) * w * 4);
+        for (UINT x = 0; x < w; ++x)
+            row[x] = from[x] | 0xFF000000u;
+    }
+}
+
+// A video's first frame, as the player gives it (so the frames that follow
+// match it): the picture that stands for the video everywhere a picture
+// shows, and where playback starts.
+bool DecodeVideoStill(IWICImagingFactory* wic, const std::wstring& path, Decoded& out) {
+    if (FAILED(MFStartup(MF_VERSION, MFSTARTUP_LITE)))
+        return false;
+    bool ok = false;
+    double start = ClockMs();
+    {
+        VideoDevice device;
+        VideoPlayer player;
+        HRESULT hr = device.Create();
+        if (SUCCEEDED(hr))
+            hr = player.Open(device, path);
+        // Shown once loaded, even paused; played for a moment if not.
+        bool got = false, played = false;
+        LONGLONG pts = 0;
+        while (SUCCEEDED(hr) && ClockMs() - start < 8000) {
+            if (player.events->error != S_OK) {
+                hr = player.events->error;
+                break;
+            }
+            if (player.engine->OnVideoStreamTick(&pts) == S_OK) {
+                got = true;
+                break;
+            }
+            if (!played && ClockMs() - start > 1500) {
+                player.engine->Play();
+                played = true;
+            }
+            Sleep(4);
+        }
+        DWORD w = 0, h = 0;
+        if (got && SUCCEEDED(player.engine->GetNativeVideoSize(&w, &h)) && w && h && w <= 16384 &&
+            h <= 16384) {
+            auto frame = device.Texture(w, h, false);
+            auto staging = device.Texture(w, h, true);
+            RECT all{0, 0, LONG(w), LONG(h)};
+            MFARGB black{0, 0, 0, 255};
+            D3D11_MAPPED_SUBRESOURCE mapped{};
+            std::vector<uint8_t> pixels(size_t(w) * h * 4);
+            com_ptr<IWICBitmap> bitmap;
+            if (frame && staging &&
+                SUCCEEDED(player.engine->TransferVideoFrame(frame.get(), nullptr, &all, &black))) {
+                device.lock->Enter();
+                device.imm->CopyResource(staging.get(), frame.get());
+                if (SUCCEEDED(device.imm->Map(staging.get(), 0, D3D11_MAP_READ, 0, &mapped))) {
+                    CopyOpaque(mapped, w, h, pixels.data());
+                    device.imm->Unmap(staging.get(), 0);
+                    ok = true;
+                }
+                device.lock->Leave();
+            }
+            if (ok)
+                ok = SUCCEEDED(wic->CreateBitmapFromMemory(w, h, GUID_WICPixelFormat32bppPBGRA, w * 4,
+                                                           UINT(pixels.size()), pixels.data(),
+                                                           bitmap.put()));
+            if (ok) {
+                out.bitmap = bitmap;
+                out.width = w;
+                out.height = h;
+                out.video = true;
+                Trace(L"Video %s: %lux%lu, first frame in %.0f ms%s", path.c_str(), w, h,
+                      ClockMs() - start, played ? L" (played to get it)" : L"");
+            }
+        }
+        if (!ok)
+            Trace(L"Can't take the first frame of %s (0x%08lX)", path.c_str(), hr);
+        if (played && player.engine)
+            player.engine->Pause();
+    }
+    MFShutdown();
+    return ok;
+}
 
 UINT16 Orientation(IWICBitmapFrameDecode* frame) {
     com_ptr<IWICMetadataQueryReader> query;
@@ -3238,6 +5444,8 @@ UINT16 Orientation(IWICBitmapFrameDecode* frame) {
 }
 
 bool Decode(IWICImagingFactory* wic, const std::wstring& path, Decoded& out) {
+    if (IsVideoPath(path))
+        return DecodeVideoStill(wic, path, out);
     com_ptr<IWICBitmapDecoder> decoder;
     com_ptr<IWICBitmapFrameDecode> frame;
     if (FAILED(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ,
@@ -3335,6 +5543,43 @@ bool DrawTiled(const Decoded& source, Image& out) {
 // plus `extra` more on each side (room for the password screen's zoom, which
 // pulls in picture from toward the main monitor). The picture is placed by
 // the monitor and travel only; the extra just shows more of it.
+// Where the picture goes in a monitor's cut (cut px), for every fit but Tile.
+struct Placed {
+    double x = 0, y = 0, w = 0, h = 0;
+};
+
+Placed PlaceSource(const Decoded& source, Fit fit, const Display& d, const RECT& box,
+                   int marginX, int marginY, int extraX, int extraY) {
+    double sw = source.width, sh = source.height;
+    double W = Width(d.rect) + 2.0 * marginX, H = Height(d.rect) + 2.0 * marginY;
+    double ex = extraX, ey = extraY;
+    switch (fit) {
+        case Fit::Span: {
+            // Windows' Span: fill the monitors' bounding box (plus the travel
+            // margin), centered across, a third of the extra height cut from
+            // the top. Measured against a capture of the desktop.
+            double cw = Width(box) + 2.0 * marginX, ch = Height(box) + 2.0 * marginY;
+            double scale = std::max(cw / sw, ch / sh);
+            double dw = sw * scale, dh = sh * scale;
+            double left = d.rect.left - box.left, top = d.rect.top - box.top;
+            return {(cw - dw) / 2 - left + ex, (ch - dh) / 3 - top + ey, dw, dh};
+        }
+        case Fit::Fit: {
+            double scale = std::min(Width(d.rect) / sw, Height(d.rect) / sh);
+            return {(W - sw * scale) / 2 + ex, (H - sh * scale) / 2 + ey, sw * scale, sh * scale};
+        }
+        case Fit::Stretch:
+            return {ex, ey, W, H};
+        case Fit::Center:
+            return {(W - sw) / 2 + ex, (H - sh) / 2 + ey, sw, sh};
+        case Fit::Fill:
+        case Fit::Tile:
+            break;
+    }
+    double scale = std::max(W / sw, H / sh);
+    return {(W - sw * scale) / 2 + ex, (H - sh * scale) / 2 + ey, sw * scale, sh * scale};
+}
+
 bool BuildSlice(IWICImagingFactory* wic,
                 const Decoded& source,
                 const Source& how,
@@ -3348,40 +5593,58 @@ bool BuildSlice(IWICImagingFactory* wic,
     out.width = UINT(Width(d.rect) + 2 * (marginX + extraX));
     out.height = UINT(Height(d.rect) + 2 * (marginY + extraY));
     out.pixels.assign(size_t(out.width) * out.height, how.background);
-    double sw = source.width, sh = source.height;
-    double W = Width(d.rect) + 2.0 * marginX, H = Height(d.rect) + 2.0 * marginY;
-    double ex = extraX, ey = extraY;
-    switch (how.fit) {
-        case Fit::Span: {
-            // Windows' Span: fill the monitors' bounding box (plus the travel
-            // margin), centered across, a third of the extra height cut from
-            // the top. Measured against a capture of the desktop.
-            double cw = Width(box) + 2.0 * marginX, ch = Height(box) + 2.0 * marginY;
-            double scale = std::max(cw / sw, ch / sh);
-            double dw = sw * scale, dh = sh * scale;
-            double left = d.rect.left - box.left, top = d.rect.top - box.top;
-            return DrawPlaced(wic, source, (cw - dw) / 2 - left + ex,
-                              (ch - dh) / 3 - top + ey, dw, dh, out);
-        }
-        case Fit::Fill: {
-            double scale = std::max(W / sw, H / sh);
-            return DrawPlaced(wic, source, (W - sw * scale) / 2 + ex,
-                              (H - sh * scale) / 2 + ey, sw * scale, sh * scale, out);
-        }
-        case Fit::Fit: {
-            double scale = std::min(Width(d.rect) / sw, Height(d.rect) / sh);
-            return DrawPlaced(wic, source, (W - sw * scale) / 2 + ex,
-                              (H - sh * scale) / 2 + ey, sw * scale, sh * scale, out);
-        }
-        case Fit::Stretch:
-            return DrawPlaced(wic, source, ex, ey, W, H, out);
-        case Fit::Center:
-            return DrawPlaced(wic, source, (W - sw) / 2 + ex, (H - sh) / 2 + ey, sw, sh,
-                              out);
-        case Fit::Tile:
-            return DrawTiled(source, out);
+    // A video can't tile: it fills (its frames are placed the same way).
+    if (how.fit == Fit::Tile && !source.video)
+        return DrawTiled(source, out);
+    Placed at = PlaceSource(source, how.fit, d, box, marginX, marginY, extraX, extraY);
+    return DrawPlaced(wic, source, at.x, at.y, at.w, at.h, out);
+}
+
+// What the helper needs to play a video on one monitor (gN-video.txt, read
+// only by the helper): the frame's size (the monitor's cut, smaller when the
+// video has fewer pixels there), its blurred copy's, the video's place in the
+// frame, and the color around it.
+struct VideoCut {
+    size_t pane = 0;
+    uint32_t fw = 0, fh = 0, bw = 0, bh = 0;
+    double x = 0, y = 0, w = 0, h = 0;  // Frame px.
+    uint32_t background = 0xFF000000;
+    double sigma = 0;  // Blur, frame px.
+    std::wstring path;
+};
+
+VideoCut PlanVideoCut(const Decoded& source, const Source& how, const Display& d, const RECT& box,
+                      int marginX, int marginY, int extraX, int extraY, const Image& slice,
+                      bool primary, int blur, double sigma, size_t pane) {
+    Placed at = PlaceSource(source, how.fit, d, box, marginX, marginY, extraX, extraY);
+    // As DrawPlaced rounds the picture's place.
+    double ix = std::lround(at.x), iy = std::lround(at.y);
+    double dw = std::max(1l, std::lround(at.w)), dh = std::max(1l, std::lround(at.h));
+    VideoCut v;
+    v.pane = pane;
+    // The main monitor's frames match its picture (LockApp's and LogonUI's
+    // copy is the size of its cut); the others carry no more pixels than the
+    // video has there, and are stretched to the cut when drawn.
+    double f = primary ? 1.0 : std::clamp(source.width / dw, 0.1, 1.0);
+    v.fw = std::clamp(uint32_t(std::ceil(slice.width * f)), 16u, slice.width);
+    v.fh = std::clamp(uint32_t(std::ceil(slice.height * f)), 16u, slice.height);
+    double sx = double(v.fw) / slice.width, sy = double(v.fh) / slice.height;
+    v.x = ix * sx;
+    v.y = iy * sy;
+    v.w = dw * sx;
+    v.h = dh * sy;
+    if (blur > 0) {
+        v.bw = (v.fw + kBlurShrink - 1) / kBlurShrink;
+        v.bh = (v.fh + kBlurShrink - 1) / kBlurShrink;
+        v.sigma = sigma * sx;
     }
-    return false;
+    v.background = how.background;
+    v.path = source.video ? how.path : L"";
+    return v;
+}
+
+std::wstring VideoPlanName(unsigned gen) {
+    return L"g" + std::to_wstring(gen) + L"-video.txt";
 }
 
 Image Shrink(const Image& in, int factor) {
@@ -3519,10 +5782,11 @@ Plan MakePlan() {
     p.sources = PlanSources(p.c, p.displays);
     const Config& c = p.c;
     const MotionParams& motion = p.motion;
-    p.sigText = L"lsam6|" + c.mode + L"|" +
+    p.sigText = L"lsam7|" + c.mode + L"|" +
                 std::to_wstring(c.blur) + L"|" + std::to_wstring(c.dim) + L"," +
                 std::to_wstring(c.extra) + L"," + std::to_wstring(c.effect) + L"," +
-                std::to_wstring(c.effectStrength) + L"|" +
+                std::to_wstring(c.effectStrength) + L"," + std::to_wstring(c.effectQuality) +
+                ColorsText(c.effectColors) + L"|" +
                 std::to_wstring(motion.on) + L"," + std::to_wstring(motion.x) + L"," +
                 std::to_wstring(motion.y) + L"," + std::to_wstring(motion.response) +
                 L"," + std::to_wstring(int(motion.threshold * 1000)) + L"," +
@@ -3823,14 +6087,64 @@ void KeepLockPicture() {
     ReleaseSRWLockExclusive(&g_lockPictureLock);
 }
 
-// The setting "Signed-out picture": Windows shows it on the main monitor
-// after a sign-out or restart (the sign-in screen with nobody signed in).
-// Empty when not set or not there.
+// The setting "Signed-out media": Windows shows it on the main monitor after
+// a sign-out or restart (the sign-in screen with nobody signed in). A video
+// gives its first frame, cut ahead as signed-out.png (Windows' lock picture
+// can't be a video). Empty when not set, not there, or not cut yet.
+constexpr const wchar_t* kSignedOutStill = L"signed-out.png";
+constexpr const wchar_t* kSignedOutNote = L"signed-out.txt";
+
 std::wstring SignedOutPicture() {
     std::wstring path = NormalizePath(StringSetting(L"signedOutImage"));
     if (path.empty() || GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
         return L"";
-    return path;
+    if (!IsVideoPath(path))
+        return path;
+    std::wstring still = g_dir + kSignedOutStill;
+    return ReadText(g_dir + kSignedOutNote) == path + L"|" + FileInfo(path) &&
+                   GetFileAttributesW(still.c_str()) != INVALID_FILE_ATTRIBUTES
+               ? still
+               : L"";
+}
+
+// The prep thread: a video as the signed-out media has its first frame cut
+// as a picture ahead of a sign-out (there are only seconds then).
+void PrepareSignedOutStill() {
+    std::wstring path = NormalizePath(StringSetting(L"signedOutImage"));
+    std::wstring still = g_dir + kSignedOutStill, note = g_dir + kSignedOutNote;
+    if (path.empty() || !IsVideoPath(path) ||
+        GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        if (GetFileAttributesW(note.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            DeleteFileW(still.c_str());
+            DeleteFileW(note.c_str());
+        }
+        return;
+    }
+    std::wstring key = path + L"|" + FileInfo(path);
+    if (ReadText(note) == key && GetFileAttributesW(still.c_str()) != INVALID_FILE_ATTRIBUTES)
+        return;
+    try {
+        com_ptr<IWICImagingFactory> wic;
+        Decoded frame;
+        Image image;
+        if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                                    IID_PPV_ARGS(wic.put()))) ||
+            !DecodeVideoStill(wic.get(), path, frame))
+            return;
+        image.width = frame.width;
+        image.height = frame.height;
+        image.pixels.resize(size_t(frame.width) * frame.height);
+        if (FAILED(frame.bitmap->CopyPixels(nullptr, frame.width * 4,
+                                            UINT(image.pixels.size() * 4),
+                                            reinterpret_cast<BYTE*>(image.pixels.data()))) ||
+            !SavePng(wic.get(), still, image)) {
+            Trace(L"Can't cut the signed-out media's first frame");
+            return;
+        }
+        WriteText(note, key);
+        Trace(L"Signed-out media: its first frame cut (%ux%u)", image.width, image.height);
+    } catch (...) {
+    }
 }
 
 bool g_signedOutPictureSet = false;  // Controller thread.
@@ -3951,6 +6265,8 @@ bool Prepare(bool force) {
     m.extra = c.extra;
     m.effect = c.effect;
     m.effectStrength = c.effectStrength;
+    m.effectQuality = c.effectQuality;
+    m.effectColors = c.effectColors;
     m.box = box;
     // Blur: a Gaussian on a half-size copy. Halving and scaling back up
     // already soften it by about 0.95 px; the rest is blurred in.
@@ -3968,8 +6284,14 @@ bool Prepare(bool force) {
     m.mainMarginY = int(std::ceil(Height(mainRect) * (grow - 1.0) / 2 - 1e-6));
     POINT center{(mainRect.left + mainRect.right) / 2, (mainRect.top + mainRect.bottom) / 2};
     std::vector<std::pair<std::wstring, Decoded>> decoded;
+    std::vector<VideoCut> videoCuts;
     std::wstring lockPicture;
     double started = ClockMs();
+    for (size_t i = 0; i < displays.size(); ++i)
+        Trace(L"Display %d: %s (%ld,%ld,%ld,%ld), media %s", int(i + 1),
+              displays[i].device.c_str(), displays[i].rect.left, displays[i].rect.top,
+              displays[i].rect.right, displays[i].rect.bottom,
+              sources[i].path.empty() ? L"(Windows wallpaper)" : sources[i].path.c_str());
     for (size_t i = 0; i < displays.size(); ++i) {
         const Display& d = displays[i];
         const Source& s = sources[i];
@@ -4007,6 +6329,11 @@ bool Prepare(bool force) {
                 char name[64];
                 spec.marginX = mx + extraX;
                 spec.marginY = my + extraY;
+                if (source->video) {
+                    videoCuts.push_back(PlanVideoCut(*source, s, d, box, mx, my, extraX, extraY,
+                                                     slice, d.primary, c.blur, sigma, i));
+                    spec.video = true;
+                }
                 if (!d.primary) {
                     snprintf(name, sizeof(name), "g%u-%zu.raw", m.gen, i);
                     if (WriteRaw(dir + Widen(name), slice))
@@ -4072,18 +6399,52 @@ bool Prepare(bool force) {
     if (!anyFiles && lockPicture.empty())
         g_prepRetry = true;  // Maybe Windows doesn't know the wallpaper yet.
     if (!anyFiles && haveOld && oldFiles) {
-        Trace(L"No pictures this time; keeping gen %u", old.gen);
         g_prepRetry = true;
+        // What needs no new cut still applies: the mouse effect and its
+        // strength, darken, and where blur and darken go. (Motion and blur
+        // change the pictures; they wait for media that opens.) Same gen:
+        // the parts reload it, a playing video carries on.
+        if (old.effect != m.effect || old.effectStrength != m.effectStrength ||
+            old.effectQuality != m.effectQuality || old.effectColors != m.effectColors ||
+            old.dim != m.dim || old.extra != m.extra) {
+            old.effect = m.effect;
+            old.effectStrength = m.effectStrength;
+            old.effectQuality = m.effectQuality;
+            old.effectColors = m.effectColors;
+            old.dim = m.dim;
+            old.extra = m.extra;
+            if (WriteManifest(dir, old)) {
+                Trace(L"No pictures this time; keeping gen %u, with the new effect settings",
+                      old.gen);
+                return true;
+            }
+        }
+        Trace(L"No pictures this time; keeping gen %u", old.gen);
         return false;
     }
+    // The videos, for the helper to play while locked.
+    std::wstring videoPlan;
+    for (const auto& v : videoCuts) {
+        PaneSpec& spec = m.panes[v.pane];
+        if (spec.full.empty() || v.path.empty()) {
+            spec.video = false;
+            continue;
+        }
+        wchar_t line[256];
+        swprintf(line, 256, L"pane %zu %u %u %u %u %.4f %.4f %.4f %.4f %08x %.4f|", v.pane, v.fw,
+                 v.fh, v.bw, v.bh, v.x, v.y, v.w, v.h, v.background, v.sigma);
+        videoPlan += line + v.path + L"\n";
+    }
+    if (!videoPlan.empty())
+        WriteText(dir + VideoPlanName(m.gen), videoPlan);
     if (!WriteManifest(dir, m)) {
         Trace(L"Can't write the manifest in %s", dir.c_str());
         return false;
     }
     WriteText(dir + L"sig.txt", plan.sigText);
-    Trace(L"Prepared gen %u in %.0f ms: %zu monitors, motion %s %d/%d, blur %d",
+    Trace(L"Prepared gen %u in %.0f ms: %zu monitors, motion %s %d/%d, blur %d, %zu with video",
           m.gen, ClockMs() - started, displays.size(), motion.on ? L"on" : L"off",
-          motion.x, motion.y, c.blur);
+          motion.x, motion.y, c.blur, videoCuts.size());
     RemoveOldFiles(dir, m.gen);
     return true;
 }
@@ -4095,6 +6456,506 @@ bool PrepareSafe(bool force) {
         Trace(L"Prepare failed");
         return false;
     }
+}
+
+// ---------------------------------------------------------------------------
+// Video playback: a thread of the helper's own, from the lock to the unlock.
+// Each video plays once (one player per file, so a video across monitors or
+// on two of them shows the same frame everywhere), from its first frame at
+// each lock, paused while the display is off. Each new frame is cut for every
+// monitor it's on, on the GPU (and blurred there for the blur setting), and
+// written to that monitor's frame file.
+
+std::vector<VideoCut> ReadVideoPlan(unsigned gen) {
+    std::vector<VideoCut> cuts;
+    std::wstring text = ReadText(g_dir + VideoPlanName(gen));
+    for (size_t at = 0; at < text.size();) {
+        size_t end = text.find(L'\n', at);
+        std::wstring line = text.substr(at, end == std::wstring::npos ? end : end - at);
+        at = end == std::wstring::npos ? text.size() : end + 1;
+        VideoCut v;
+        unsigned pane = 0;
+        int used = 0;
+        if (swscanf(line.c_str(), L"pane %u %u %u %u %u %lf %lf %lf %lf %x %lf|%n", &pane, &v.fw,
+                    &v.fh, &v.bw, &v.bh, &v.x, &v.y, &v.w, &v.h, &v.background, &v.sigma,
+                    &used) != 11 ||
+            used <= 0 || pane >= 32 || !v.fw || !v.fh || v.fw > 16384 || v.fh > 16384 ||
+            v.bw > (v.fw + 1) / 2 || v.bh > (v.fh + 1) / 2 || !(v.w > 0) || !(v.h > 0))
+            continue;
+        v.pane = pane;
+        v.path = line.substr(size_t(used));
+        if (!v.path.empty())
+            cuts.push_back(std::move(v));
+    }
+    return cuts;
+}
+
+// One monitor's cut of a video.
+struct VideoOut {
+    VideoCut cut;
+    size_t player = 0;
+    com_ptr<ID3D11Texture2D> frame, blurTexture;
+    com_ptr<ID3D11Texture2D> staging[2], blurStaging[2];  // Read back a frame later.
+    com_ptr<ID2D1Bitmap1> input, blurTarget;
+    com_ptr<ID2D1Effect> border, gauss;
+    FrameWriter writer;
+    double retryAt = 0;
+    int pending = -1, next = 0;  // Staging copy on its way; the next one to use.
+    int openLogs = 0;
+    // The whole video at its placed size, when it runs past the frame's
+    // edges: scaled whole, then cut, as the cut picture was.
+    com_ptr<ID3D11Texture2D> whole;
+    bool cropOnly = false;  // No room for it, or the GPU wouldn't: crop instead.
+};
+
+struct VideoState {
+    HANDLE thread = nullptr, stop = nullptr;
+    unsigned gen = 0;
+    std::atomic<bool> displayOn{true};
+} g_video;
+
+// GUID_CONSOLE_DISPLAY_STATE: 0 off, 1 on, 2 dimmed.
+constexpr GUID kDisplayState = {0x6fe69556, 0x704a, 0x47a0,
+                                {0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47}};
+
+double ThisThreadCpuMs() {
+    FILETIME created, exited, kernel, user;
+    if (!GetThreadTimes(GetCurrentThread(), &created, &exited, &kernel, &user))
+        return 0;
+    auto ms = [](FILETIME f) {
+        return double((uint64_t(f.dwHighDateTime) << 32) | f.dwLowDateTime) / 10000.0;
+    };
+    return ms(kernel) + ms(user);
+}
+
+class Playback {
+   public:
+    Playback(unsigned gen, HANDLE stop) : gen_(gen), stop_(stop) {}
+
+    void Run() {
+        std::vector<VideoCut> cuts = ReadVideoPlan(gen_);
+        if (cuts.empty())
+            return;
+        HRESULT hr = device_.Create();
+        if (FAILED(hr)) {
+            Trace(L"Video: no Direct3D device for it (0x%08lX); the first frames stay", hr);
+            return;
+        }
+        bool anyBlur = false;
+        for (auto& cut : cuts) {
+            auto o = std::make_unique<VideoOut>();
+            o->cut = cut;
+            o->player = players_.size();
+            for (size_t i = 0; i < players_.size(); ++i)
+                if (!_wcsicmp(players_[i]->path.c_str(), cut.path.c_str()))
+                    o->player = i;
+            if (o->player == players_.size()) {
+                auto player = std::make_unique<VideoPlayer>();
+                hr = player->Open(device_, cut.path);
+                if (FAILED(hr)) {
+                    Trace(L"Video: can't open %s (0x%08lX)", cut.path.c_str(), hr);
+                    player->failed = true;
+                }
+                players_.push_back(std::move(player));
+            }
+            o->frame = device_.Texture(cut.fw, cut.fh, false);
+            for (auto& s : o->staging)
+                s = device_.Texture(cut.fw, cut.fh, true);
+            if (!o->frame || !o->staging[0] || !o->staging[1]) {
+                Trace(L"Video: no room on the GPU for monitor %zu's frames", cut.pane);
+                continue;
+            }
+            anyBlur = anyBlur || cut.bw;
+            outs_.push_back(std::move(o));
+        }
+        if (anyBlur)
+            SetUpBlur();
+        int playing = 0;
+        for (auto& p : players_)
+            playing += !p->failed;
+        if (!playing)
+            return;
+        Trace(L"Video: %d playing on %zu monitors", playing, outs_.size());
+        run_ = (uint64_t(GetCurrentProcessId()) << 32) ^ GetTickCount64() ^ (uint64_t(gen_) << 48);
+        Loop();
+        Trace(L"Video stopped: %llu frames", static_cast<unsigned long long>(total_));
+    }
+
+    ~Playback() {
+        for (auto& o : outs_)
+            o->writer.Close();
+        for (auto& p : players_)
+            p->Close();
+    }
+
+   private:
+    // The blur setting: a Gaussian on the GPU into a half-size copy, as the
+    // pictures are blurred (their edges clamped, not faded).
+    void SetUpBlur() {
+        com_ptr<IDXGIDevice> dxgi;
+        HRESULT hr = device_.d3d->QueryInterface(IID_PPV_ARGS(dxgi.put()));
+        if (SUCCEEDED(hr))
+            hr = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory1),
+                                   nullptr, reinterpret_cast<void**>(factory_.put()));
+        if (SUCCEEDED(hr))
+            hr = factory_->CreateDevice(dxgi.get(), d2d_.put());
+        if (SUCCEEDED(hr))
+            hr = d2d_->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, ctx_.put());
+        for (auto& o : outs_) {
+            const VideoCut& c = o->cut;
+            if (!c.bw)
+                continue;
+            com_ptr<IDXGISurface> surface;
+            com_ptr<IDXGISurface> blurSurface;
+            HRESULT r = hr;
+            if (SUCCEEDED(r))
+                r = o->frame->QueryInterface(IID_PPV_ARGS(surface.put()));
+            if (SUCCEEDED(r))
+                r = ctx_->CreateBitmapFromDxgiSurface(
+                    surface.get(),
+                    D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE,
+                                            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
+                                                              D2D1_ALPHA_MODE_IGNORE)),
+                    o->input.put());
+            if (SUCCEEDED(r))
+                r = ctx_->CreateBitmap(
+                    D2D1::SizeU(c.bw, c.bh), nullptr, 0,
+                    D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET,
+                                            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
+                                                              D2D1_ALPHA_MODE_PREMULTIPLIED)),
+                    o->blurTarget.put());
+            if (SUCCEEDED(r))
+                r = o->blurTarget->GetSurface(blurSurface.put());
+            if (SUCCEEDED(r))
+                r = blurSurface->QueryInterface(IID_PPV_ARGS(o->blurTexture.put()));
+            if (SUCCEEDED(r))
+                r = ctx_->CreateEffect(CLSID_D2D1Border, o->border.put());
+            if (SUCCEEDED(r))
+                r = ctx_->CreateEffect(CLSID_D2D1GaussianBlur, o->gauss.put());
+            for (auto& s : o->blurStaging)
+                if (SUCCEEDED(r) && !(s = device_.Texture(c.bw, c.bh, true)))
+                    r = E_OUTOFMEMORY;
+            if (SUCCEEDED(r)) {
+                o->border->SetInput(0, o->input.get());
+                o->border->SetValue(D2D1_BORDER_PROP_EDGE_MODE_X, D2D1_BORDER_EDGE_MODE_CLAMP);
+                o->border->SetValue(D2D1_BORDER_PROP_EDGE_MODE_Y, D2D1_BORDER_EDGE_MODE_CLAMP);
+                o->gauss->SetInputEffect(0, o->border.get());
+                o->gauss->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION,
+                                   float(std::max(0.0, o->cut.sigma)));
+                o->gauss->SetValue(D2D1_GAUSSIANBLUR_PROP_BORDER_MODE, D2D1_BORDER_MODE_HARD);
+            } else {
+                Trace(L"Video: no blur for monitor %zu (0x%08lX)", c.pane, r);
+                o->cut.bw = o->cut.bh = 0;
+                o->blurTarget = nullptr;
+                o->blurTexture = nullptr;
+            }
+        }
+    }
+
+    void Loop() {
+        HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr,
+                                              CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                              TIMER_ALL_ACCESS);
+        if (!timer)
+            timer = CreateWaitableTimerW(nullptr, FALSE, nullptr);
+        bool playing = false;
+        double statsAt = ClockMs(), cpuAt = ThisThreadCpuMs();
+        while (WaitForSingleObject(stop_, 0) == WAIT_TIMEOUT && !broken_) {
+            double now = ClockMs();
+            bool on = g_video.displayOn;
+            if (on != playing) {
+                playing = on;
+                for (auto& p : players_)
+                    if (!p->failed)
+                        p->Run(on);
+                Trace(L"%s", on ? L"Video playing" : L"Video paused: the display is off");
+            }
+            // A frame file still held by a reader of the last lock's: soon.
+            for (auto& o : outs_)
+                if (!o->writer.IsOpen() && now >= o->retryAt) {
+                    const VideoCut& c = o->cut;
+                    if (!o->writer.Open(g_dir + FrameFileName(gen_, c.pane), c.fw, c.fh, c.bw,
+                                        c.bh, run_)) {
+                        o->retryAt = now + 100;
+                        if (o->openLogs++ == 10)
+                            Trace(L"Video: can't make monitor %zu's frame file yet (%lu)", c.pane,
+                                  GetLastError());
+                    }
+                }
+            for (auto& o : outs_)
+                if (o->pending >= 0)
+                    Finish(*o, false);
+            for (size_t i = 0; i < players_.size(); ++i) {
+                VideoPlayer& p = *players_[i];
+                if (p.failed)
+                    continue;
+                if (HRESULT error = p.events->error; error != S_OK) {
+                    Trace(L"Video %s stopped (0x%08lX); its last frame stays", p.path.c_str(),
+                          error);
+                    p.failed = true;
+                    continue;
+                }
+                LONGLONG pts = 0;
+                if (!(playing ? p.Tick(&pts) : p.engine->OnVideoStreamTick(&pts) == S_OK))
+                    continue;
+                for (auto& o : outs_)
+                    if (o->player == i && o->writer.IsOpen())
+                        Grab(*o, p);
+            }
+            if (now - statsAt >= 10000) {
+                double cpu = ThisThreadCpuMs();
+                if (frames_)
+                    Trace(L"Video: %d frames in %.0f s, written in %.1f ms each (all monitors); "
+                          L"this thread %.0f%% of a core",
+                          frames_, (now - statsAt) / 1000, copyMs_ / frames_,
+                          100 * (cpu - cpuAt) / (now - statsAt));
+                statsAt = now;
+                cpuAt = cpu;
+                frames_ = 0;
+                copyMs_ = 0;
+            }
+            // Checked every 2 ms: frames are taken within a couple of ms of
+            // their time.
+            LARGE_INTEGER due{};
+            due.QuadPart = -20000;
+            if (timer)
+                SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE);
+            HANDLE handles[] = {stop_, timer};
+            WaitForMultipleObjects(timer ? 2 : 1, handles, FALSE, timer ? 50 : 2);
+        }
+        if (broken_)
+            Trace(L"Video stopped: the GPU went away; the last frames stay");
+        if (timer)
+            CloseHandle(timer);
+    }
+
+    // The player's frame, cut for one monitor (and blurred), on its way back
+    // from the GPU.
+    void Grab(VideoOut& o, VideoPlayer& p) {
+        if (o.pending >= 0)
+            Finish(o, true);  // Frames faster than the GPU's copies: the last one first.
+        const VideoCut& c = o.cut;
+        double x0 = std::max(0.0, c.x), y0 = std::max(0.0, c.y);
+        double x1 = std::min(double(c.fw), c.x + c.w), y1 = std::min(double(c.fh), c.y + c.h);
+        RECT dst{LONG(std::lround(x0)), LONG(std::lround(y0)), LONG(std::lround(x1)),
+                 LONG(std::lround(y1))};
+        if (dst.right <= dst.left || dst.bottom <= dst.top)
+            return;  // Not on this monitor: its picture stays.
+        MFARGB around{BYTE(c.background), BYTE(c.background >> 8), BYTE(c.background >> 16), 255};
+        HRESULT hr = E_FAIL;
+        // A video running past the frame's edges (Span, Fill) is scaled whole
+        // into o.whole and its part copied out, as the cut picture was made
+        // (all of it scaled, then cut on whole pixels), so the frames line up
+        // with it. A cropped source is rounded to whole video pixels, which
+        // put the frames up to a pixel off toward the far edges. The GPU
+        // won't take a place past the target's edges (E_INVALIDARG).
+        RECT whole{LONG(std::lround(c.x)), LONG(std::lround(c.y)), LONG(std::lround(c.x + c.w)),
+                   LONG(std::lround(c.y + c.h))};
+        LONG ww = whole.right - whole.left, wh = whole.bottom - whole.top;
+        bool covers = whole.left <= 0 && whole.top <= 0 && whole.right >= LONG(c.fw) &&
+                      whole.bottom >= LONG(c.fh);
+        bool past = covers && (ww > LONG(c.fw) || wh > LONG(c.fh));
+        if (past && !o.cropOnly && !o.whole) {
+            if (ww <= 16384 && wh <= 16384 && double(ww) * wh <= 64e6)
+                o.whole = device_.Texture(UINT(ww), UINT(wh), false);
+            if (!o.whole) {
+                Trace(L"Video: no room to scale it whole (%ldx%ld); cropping instead", ww, wh);
+                o.cropOnly = true;
+            }
+        }
+        bool done = false;
+        if (past && o.whole && !o.cropOnly) {
+            RECT all{0, 0, ww, wh};
+            hr = p.engine->TransferVideoFrame(o.whole.get(), nullptr, &all, &around);
+            if (SUCCEEDED(hr)) {
+                D3D11_BOX box{UINT(-whole.left), UINT(-whole.top), 0,
+                              UINT(-whole.left) + c.fw, UINT(-whole.top) + c.fh, 1};
+                device_.lock->Enter();
+                device_.imm->CopySubresourceRegion(o.frame.get(), 0, 0, 0, 0, o.whole.get(), 0,
+                                                   &box);
+                device_.lock->Leave();
+                done = true;
+            } else if (hr != DXGI_ERROR_DEVICE_REMOVED && hr != DXGI_ERROR_DEVICE_RESET &&
+                       device_.d3d->GetDeviceRemovedReason() == S_OK) {
+                Trace(L"Video: scaling it whole failed (0x%08lX); cropping instead", hr);
+                o.cropOnly = true;
+                o.whole = nullptr;
+            }
+        }
+        if (!done && (!past || o.cropOnly)) {
+            auto part = [](double v) { return float(std::clamp(v, 0.0, 1.0)); };
+            MFVideoNormalizedRect src{part((dst.left - c.x) / c.w), part((dst.top - c.y) / c.h),
+                                      part((dst.right - c.x) / c.w),
+                                      part((dst.bottom - c.y) / c.h)};
+            hr = p.engine->TransferVideoFrame(o.frame.get(), &src, &dst, &around);
+        }
+        if (FAILED(hr)) {
+            if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET ||
+                device_.d3d->GetDeviceRemovedReason() != S_OK)
+                broken_ = true;
+            return;
+        }
+        device_.lock->Enter();
+        if (o.blurTarget && ctx_) {
+            com_ptr<ID2D1Image> blurred;
+            o.gauss->GetOutput(blurred.put());
+            ctx_->SetTarget(o.blurTarget.get());
+            ctx_->BeginDraw();
+            ctx_->Clear(D2D1::ColorF(0, 0, 0, 1));
+            ctx_->SetTransform(D2D1::Matrix3x2F::Scale(float(c.bw) / c.fw, float(c.bh) / c.fh));
+            D2D1_RECT_F all = D2D1::RectF(0, 0, float(c.fw), float(c.fh));
+            ctx_->DrawImage(blurred.get(), nullptr, &all, D2D1_INTERPOLATION_MODE_LINEAR,
+                            D2D1_COMPOSITE_MODE_SOURCE_OVER);
+            ctx_->EndDraw();
+            ctx_->SetTarget(nullptr);
+        }
+        int s = o.next;
+        o.next ^= 1;
+        device_.imm->CopyResource(o.staging[s].get(), o.frame.get());
+        if (o.blurTexture)
+            device_.imm->CopyResource(o.blurStaging[s].get(), o.blurTexture.get());
+        device_.imm->Flush();
+        device_.lock->Leave();
+        o.pending = s;
+    }
+
+    // Writes a frame that's back from the GPU (wait: for it to be).
+    void Finish(VideoOut& o, bool wait) {
+        const VideoCut& c = o.cut;
+        D3D11_MAPPED_SUBRESOURCE mapped{}, blurMapped{};
+        device_.lock->Enter();
+        HRESULT hr = device_.imm->Map(o.staging[o.pending].get(), 0, D3D11_MAP_READ,
+                                      wait ? 0 : D3D11_MAP_FLAG_DO_NOT_WAIT, &mapped);
+        bool blurOk = false;
+        if (SUCCEEDED(hr) && o.blurTexture)
+            blurOk = SUCCEEDED(device_.imm->Map(o.blurStaging[o.pending].get(), 0,
+                                                D3D11_MAP_READ, 0, &blurMapped));
+        device_.lock->Leave();
+        if (hr == DXGI_ERROR_WAS_STILL_DRAWING)
+            return;
+        // Copied out with the device free for Media Foundation's threads.
+        if (SUCCEEDED(hr) && o.writer.IsOpen()) {
+            double start = ClockMs();
+            uint8_t* slot = o.writer.Next();
+            CopyOpaque(mapped, c.fw, c.fh, slot);
+            if (blurOk)
+                CopyOpaque(blurMapped, c.bw, c.bh, slot + size_t(c.fw) * c.fh * 4);
+            if (!o.blurTexture || blurOk) {
+                o.writer.Done();
+                ++total_;
+                if (o.cut.pane == outs_.front()->cut.pane)
+                    ++frames_;
+            }
+            copyMs_ += ClockMs() - start;
+        }
+        device_.lock->Enter();
+        if (SUCCEEDED(hr))
+            device_.imm->Unmap(o.staging[o.pending].get(), 0);
+        if (blurOk)
+            device_.imm->Unmap(o.blurStaging[o.pending].get(), 0);
+        device_.lock->Leave();
+        o.pending = -1;
+    }
+
+    unsigned gen_;
+    HANDLE stop_;
+    VideoDevice device_;
+    std::vector<std::unique_ptr<VideoPlayer>> players_;
+    std::vector<std::unique_ptr<VideoOut>> outs_;
+    com_ptr<ID2D1Factory1> factory_;
+    com_ptr<ID2D1Device> d2d_;
+    com_ptr<ID2D1DeviceContext> ctx_;
+    uint64_t run_ = 0, total_ = 0;
+    int frames_ = 0;
+    double copyMs_ = 0;
+    bool broken_ = false;
+};
+
+struct VideoStart {
+    unsigned gen;
+    HANDLE stop;
+    HANDLE last, lastStop;  // The last playback's thread (told to stop) and its event.
+};
+
+DWORD WINAPI VideoThread(void* param) {
+    VideoStart start = *static_cast<VideoStart*>(param);
+    delete static_cast<VideoStart*>(param);
+    // One playback at a time: the last one gone first (and before this one is).
+    if (start.last) {
+        HANDLE both[] = {start.last, start.stop};
+        bool gone = WaitForMultipleObjects(2, both, FALSE, INFINITE) == WAIT_OBJECT_0 ||
+                    WaitForSingleObject(start.last, 5000) == WAIT_OBJECT_0;
+        CloseHandle(start.last);
+        if (gone && start.lastStop)
+            CloseHandle(start.lastStop);
+        if (WaitForSingleObject(start.stop, 0) == WAIT_OBJECT_0)
+            return 0;
+    } else if (start.lastStop) {
+        CloseHandle(start.lastStop);
+    }
+    // Ahead of busy programs, like the drawing (it waits most of the time).
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
+    HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    if (SUCCEEDED(MFStartup(MF_VERSION, MFSTARTUP_LITE))) {
+        try {
+            Playback(start.gen, start.stop).Run();
+        } catch (...) {
+            Trace(L"Video stopped: out of memory");
+        }
+        MFShutdown();
+    } else {
+        Trace(L"Video: Media Foundation didn't start");
+    }
+    if (SUCCEEDED(co))
+        CoUninitialize();
+    return 0;
+}
+
+void StopVideo() {
+    if (g_video.stop)
+        SetEvent(g_video.stop);
+}
+
+// The last playback's thread gone (it was told to stop): false if it's still
+// going after `ms`.
+bool ReapVideo(DWORD ms) {
+    if (g_video.thread) {
+        if (WaitForSingleObject(g_video.thread, ms) != WAIT_OBJECT_0)
+            return false;
+        CloseHandle(g_video.thread);
+        g_video.thread = nullptr;
+    }
+    if (g_video.stop) {
+        CloseHandle(g_video.stop);
+        g_video.stop = nullptr;
+    }
+    return true;
+}
+
+// Plays the cut's videos (gen), if any; a playback already going for it goes
+// on. Never waits: a new playback waits for the last one on its own thread.
+void StartVideo(unsigned gen, bool any) {
+    bool running = g_video.thread && WaitForSingleObject(g_video.thread, 0) == WAIT_TIMEOUT;
+    if (any && running && g_video.gen == gen)
+        return;
+    StopVideo();
+    if (!running)
+        ReapVideo(0);
+    if (!any)
+        return;
+    HANDLE stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!stop)
+        return;
+    auto* start = new VideoStart{gen, stop, g_video.thread, g_video.stop};
+    HANDLE thread = CreateThread(nullptr, 0, VideoThread, start, 0, nullptr);
+    if (!thread) {
+        delete start;
+        CloseHandle(stop);
+        return;
+    }
+    g_video.thread = thread;
+    g_video.stop = stop;
+    g_video.gen = gen;
 }
 
 // ---------------------------------------------------------------------------
@@ -4162,6 +7023,10 @@ void Evaluate() {
     g_curtain->Show(want && !g_curtain->Empty());
 }
 
+bool g_lockedMode = false;
+unsigned g_curtainGen = 0;   // The cut the curtain shows,
+bool g_curtainVideo = false;  // and whether it has video.
+
 void LoadCurtain() {
     Manifest m;
     if (!ReadManifest(g_dir, m)) {
@@ -4172,10 +7037,17 @@ void LoadCurtain() {
     g_curtain->Build(m, g_dir, 0);
     if (visible)
         g_curtain->Show(true);
+    else
+        g_curtain->Warm();
+    g_curtainGen = m.gen;
+    g_curtainVideo = std::any_of(m.panes.begin(), m.panes.end(),
+                                 [](const PaneSpec& p) { return p.video; });
+    if (g_lockedMode)
+        StartVideo(g_curtainGen, g_curtainVideo);  // A new cut while locked.
 }
 
 void CALLBACK CurtainWinEvent(HWINEVENTHOOK,
-                              DWORD event,
+                              DWORD,
                               HWND window,
                               LONG object,
                               LONG child,
@@ -4194,7 +7066,6 @@ void CALLBACK CurtainWinEvent(HWINEVENTHOOK,
 // window hook run from the lock to the unlock, and nothing runs in between.
 constexpr UINT_PTR kCheckTimer = 1, kFirstLookTimer = 2;
 HWINEVENTHOOK g_lockHook = nullptr;
-bool g_lockedMode = false;
 int g_unlockedTicks = 0;
 
 void EnterLocked(HWND controller) {
@@ -4208,6 +7079,7 @@ void EnterLocked(HWND controller) {
     SetTimer(controller, kCheckTimer, 1000, nullptr);
     SetTimer(controller, kFirstLookTimer, 300, nullptr);
     SetEvent(g_helper.prepWake);  // Checks the pictures once per lock.
+    StartVideo(g_curtainGen, g_curtainVideo);
     Evaluate();
 }
 
@@ -4215,6 +7087,7 @@ void LeaveLocked(HWND controller) {
     if (!g_lockedMode)
         return;
     g_lockedMode = false;
+    StopVideo();
     KillTimer(controller, kCheckTimer);
     KillTimer(controller, kFirstLookTimer);
     if (g_lockHook) {
@@ -4265,6 +7138,15 @@ LRESULT CALLBACK ControllerProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
             if (wp == SPI_SETDESKWALLPAPER)
                 SetEvent(g_helper.prepWake);
             return 0;
+        case WM_POWERBROADCAST:
+            // The display off (or back on): videos pause (and play on).
+            if (wp == PBT_POWERSETTINGCHANGE) {
+                auto* s = reinterpret_cast<const POWERBROADCAST_SETTING*>(lp);
+                if (s && IsEqualGUID(s->PowerSetting, kDisplayState) &&
+                    s->DataLength >= sizeof(DWORD))
+                    g_video.displayOn = *reinterpret_cast<const DWORD*>(s->Data) != 0;
+            }
+            return TRUE;
         case kManifestMessage:
             LoadCurtain();
             Evaluate();
@@ -4290,6 +7172,8 @@ LRESULT CALLBACK ControllerProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
 // change, or a settings change; sleeps otherwise.
 DWORD WINAPI PrepThread(void*) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    // Never ahead of the drawing (a cut can run at a lock).
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
     HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     int retries = 0;
     for (;;) {
@@ -4300,6 +7184,7 @@ DWORD WINAPI PrepThread(void*) {
                 PostMessageW(controller, kManifestMessage, 0, 0);
         }
         KeepLockPicture();
+        PrepareSignedOutStill();
         // A change that hasn't held yet, or a wallpaper Windows doesn't know
         // yet: a few more tries, then wait for the next event.
         retries = g_prepRetry ? retries + 1 : 0;
@@ -4335,6 +7220,9 @@ DWORD WINAPI CurtainThread(void*) {
                                       ThisModule(), nullptr);
     g_helper.controller = controller;
     WTSRegisterSessionNotification(controller, NOTIFY_FOR_THIS_SESSION);
+    // Comes with the display's state right away, then on each change.
+    HPOWERNOTIFY power =
+        RegisterPowerSettingNotification(controller, &kDisplayState, DEVICE_NOTIFY_WINDOW_HANDLE);
     MotionShare share;
     if (!share.Open(g_dir, true))
         Trace(L"Can't open the shared motion file");
@@ -4353,13 +7241,23 @@ DWORD WINAPI CurtainThread(void*) {
     if (SessionLocked())
         EnterLocked(controller);  // Started while locked.
     Trace(L"Lock screen helper ready");
+    bool ahead = false;
     for (;;) {
+        // While locked, ahead of busy programs: every monitor's motion comes
+        // from here (LockApp follows it). It waits for each frame, and a
+        // frame is short (the water is on its own thread).
+        if (stage.Visible() != ahead) {
+            ahead = stage.Visible();
+            SetThreadPriority(GetCurrentThread(),
+                              ahead ? THREAD_PRIORITY_ABOVE_NORMAL : THREAD_PRIORITY_NORMAL);
+        }
         bool moving = stage.Step();
         if (moving)
             WaitForFrame();
-        // Hidden: no wake-ups until a message (a lock) comes.
+        // Hidden: no wake-ups until a message (a lock) comes. Nothing
+        // changed for a second: a check every 0.1 s, full rate on a change.
         DWORD timeout = moving                            ? 0
-                        : stage.Visible() && stage.Moves() ? 16
+                        : stage.Visible() && stage.Moves() ? (stage.Quiet() ? 100 : 16)
                         : stage.Visible()                  ? 500
                                                            : INFINITE;
         DWORD result = MsgWaitForMultipleObjectsEx(1, &g_helper.stop, timeout,
@@ -4378,6 +7276,8 @@ DWORD WINAPI CurtainThread(void*) {
             break;
     }
     LeaveLocked(controller);
+    if (power)
+        UnregisterPowerSettingNotification(power);
     WTSUnRegisterSessionNotification(controller);
     g_curtain = nullptr;
     stage.Clear();
@@ -4405,6 +7305,9 @@ void HelperUninit() {
             WaitForSingleObject(thread, 10000);
             CloseHandle(thread);
         }
+    StopVideo();  // Already told at the unlock; now gone.
+    if (!ReapVideo(8000))
+        Trace(L"The video hasn't stopped");
 }
 
 // ---------------------------------------------------------------------------
@@ -4412,6 +7315,7 @@ void HelperUninit() {
 
 struct SignInState {
     HANDLE stop = nullptr, settings = nullptr, thread = nullptr;
+    HANDLE wake = nullptr;  // Set by LogonUI's page when its desktop comes on or goes.
 } g_signIn;
 
 std::wstring DesktopName(HDESK desktop) {
@@ -4452,6 +7356,9 @@ void SignInLoop(Stage& stage) {
     bool built = false, confirmed = false;
     double nextCheck = 0;
     DWORD loggedBand = ~0u;
+    // A step ahead of busy programs (this thread is the mod's own and waits
+    // for each frame), so the other monitors keep getting frames.
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
     for (;;) {
         double now = ClockMs();
         if (now >= nextCheck) {
@@ -4502,9 +7409,13 @@ void SignInLoop(Stage& stage) {
         bool moving = stage.Step();
         if (moving)
             WaitForFrame();
-        DWORD timeout = moving ? 0 : stage.Visible() && stage.Moves() ? 16 : 250;
-        HANDLE handles[] = {g_signIn.stop, g_signIn.settings};
-        DWORD result = MsgWaitForMultipleObjectsEx(2, handles, timeout, QS_ALLINPUT,
+        // Nothing changed for a second: a check every 0.1 s. The page wakes
+        // this at once when its desktop comes on (see UpdateBackground).
+        DWORD timeout = moving                            ? 0
+                        : stage.Visible() && stage.Moves() ? (stage.Quiet() ? 100 : 16)
+                                                           : 250;
+        HANDLE handles[] = {g_signIn.stop, g_signIn.settings, g_signIn.wake};
+        DWORD result = MsgWaitForMultipleObjectsEx(3, handles, timeout, QS_ALLINPUT,
                                                    MWMO_INPUTAVAILABLE);
         if (result == WAIT_OBJECT_0)
             break;
@@ -4573,7 +7484,8 @@ DWORD WINAPI SignInThread(void*) {
 BOOL SignInInit() {
     g_signIn.stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_signIn.settings = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    if (!g_signIn.stop || !g_signIn.settings)
+    g_signIn.wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!g_signIn.stop || !g_signIn.settings || !g_signIn.wake)
         return FALSE;
     g_signIn.thread = CreateThread(nullptr, 0, SignInThread, nullptr, 0, nullptr);
     return g_signIn.thread != nullptr;
@@ -4731,6 +7643,8 @@ void ReadMainMargins(BackgroundHook& h) {
 void DropExtras();
 void RemoveOwnPicture();
 void LookByHandHere(bool quiet);
+void DropMainVideo(const Manifest& m);
+void UpdateMainVideo(BackgroundHook& h, const wux::FrameworkElement& fe, double now);
 
 void Unhook() {
     BackgroundHook* h = g_bg;
@@ -4773,6 +7687,7 @@ void Unhook() {
     }
     h->sourceToken = h->swapToken = 0;
     g_pageShowing = false;
+    DropMainVideo(h->manifest);
     try {
         if (h->ownSource) {
             if (auto fe = h->element.get())
@@ -4946,7 +7861,6 @@ bool IsInside(wux::DependencyObject e, const wux::FrameworkElement& outer) {
 // in the compositor don't show here; the stored values cover those.)
 void MeasureLook(const BackgroundHook& h,
                  const wux::FrameworkElement& fe,
-                 const wux::FrameworkElement& target,
                  const wux::XamlRoot& root,
                  double& zoom,
                  double& dim,
@@ -5023,6 +7937,24 @@ struct IDrawingSurfaceInteropLocal : IUnknown {
     virtual HRESULT STDMETHODCALLTYPE SuspendDraw() = 0;
 };
 
+// The main monitor's video, in LockApp's copy or LogonUI's picture (UI thread
+// only): the helper's newest frame goes straight into the picture's own
+// bitmap, and the extras (the effect, blur) take it from there.
+struct MainVideo {
+    wux::Media::Imaging::WriteableBitmap bitmap{nullptr};
+    uint8_t* pixels = nullptr;  // Its buffer, w x h.
+    uint32_t w = 0, h = 0;
+    unsigned gen = 0;  // Of the picture in it.
+    uint64_t run = 0, seen = 0;
+    bool shown = false;  // A frame in it now, not the picture.
+    double checkAt = 0, newAt = 0;
+    std::vector<uint8_t> blur;  // The frame's blurred copy (bw x bh), while blur shows.
+    uint32_t bw = 0, bh = 0;
+    uint64_t changes = 1;  // Each frame and the picture back: the extras follow.
+    int logs = 0;
+};
+MainVideo g_mainVideo;
+
 struct MainExtras {
     bool failed = false, logged = false;
     winrt::weak_ref<wux::FrameworkElement> host;  // The element they hang under.
@@ -5047,6 +7979,16 @@ struct MainExtras {
     uint32_t fxFrame = 0;
     std::wstring pictureFile, blurFile;  // Loaded now.
     int pw = 0, ph = 0;                  // The frame's size (px).
+    double drawnWith[8] = {};            // The placing the effect was last drawn at.
+    bool owed = false;                   // New water not drawn yet.
+    // The video change in picture and blurPicture (none: as loaded).
+    uint64_t videoIn = 0, blurVideoIn = 0;
+    // The last effect frame's end on the GPU: while it isn't there yet (another
+    // program keeping the GPU busy), frames are skipped, never queued.
+    com_ptr<ID3D11DeviceContext> imm;
+    com_ptr<ID3D11Query> done;
+    bool inFlight = false;
+    double sentAt = 0;
 };
 MainExtras* g_extras = nullptr;  // UI thread only.
 
@@ -5145,9 +8087,67 @@ HRESULT OpenPng(const std::wstring& path, UINT maxW, UINT maxH,
     return hr;
 }
 
+// The main monitor's picture, decoded on the part's own thread before it's
+// needed: decoded on LockApp's or LogonUI's UI thread it held up their frames
+// (50 ms, over 250 ms with the processor busy). The copy on the page and the
+// mouse effect take it from here. Let go a while after the screen goes.
+struct MainPixels {
+    std::wstring file;
+    UINT w = 0, h = 0;
+    std::vector<uint8_t> pixels;  // Premultiplied BGRA.
+};
+SRWLOCK g_mainPixelsLock = SRWLOCK_INIT;
+std::shared_ptr<const MainPixels> g_mainPixels;
+
+std::shared_ptr<const MainPixels> DecodedPicture(const std::wstring& file) {
+    AcquireSRWLockShared(&g_mainPixelsLock);
+    std::shared_ptr<const MainPixels> d =
+        g_mainPixels && g_mainPixels->file == file ? g_mainPixels : nullptr;
+    ReleaseSRWLockShared(&g_mainPixelsLock);
+    return d;
+}
+
+void DropDecoded() {
+    AcquireSRWLockExclusive(&g_mainPixelsLock);
+    g_mainPixels = nullptr;
+    ReleaseSRWLockExclusive(&g_mainPixelsLock);
+}
+
+void PreDecode(const std::wstring& file, UINT maxW, UINT maxH) {
+    if (DecodedPicture(file))
+        return;
+    try {
+        double start = ClockMs();
+        com_ptr<IWICFormatConverter> converter;
+        UINT w = 0, h = 0;
+        if (FAILED(OpenPng(file, maxW, maxH, converter, w, h)))
+            return;
+        auto d = std::make_shared<MainPixels>();
+        d->file = file;
+        d->w = w;
+        d->h = h;
+        d->pixels.resize(size_t(w) * h * 4);
+        if (FAILED(converter->CopyPixels(nullptr, w * 4, UINT(d->pixels.size()), d->pixels.data())))
+            return;
+        AcquireSRWLockExclusive(&g_mainPixelsLock);
+        g_mainPixels = std::move(d);
+        ReleaseSRWLockExclusive(&g_mainPixelsLock);
+        Trace(L"Main picture decoded ahead in %.0f ms (%ux%u)", ClockMs() - start, w, h);
+    } catch (...) {
+        // Out of memory: the UI thread decodes it as before.
+    }
+}
+
 // One of the helper's PNGs into a bitmap of this device.
 HRESULT LoadPicture(ID2D1DeviceContext* ctx, const std::wstring& path, UINT maxW, UINT maxH,
                     fx::Ptr<ID2D1Bitmap1>& out) {
+    if (auto d = DecodedPicture(path)) {
+        auto props = D2D1::BitmapProperties1(
+            D2D1_BITMAP_OPTIONS_NONE,
+            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+        return ctx->CreateBitmap(D2D1::SizeU(d->w, d->h), d->pixels.data(), d->w * 4, props,
+                                 out.put());
+    }
     com_ptr<IWICFormatConverter> converter;
     UINT w = 0, h = 0;
     HRESULT hr = OpenPng(path, maxW, maxH, converter, w, h);
@@ -5188,6 +8188,10 @@ bool SetUpExtras(MainExtras& e, const wux::FrameworkElement& fe) {
         Trace(L"Main monitor extras: no Direct2D (0x%08lX)", hr);
         return false;
     }
+    D3D11_QUERY_DESC event{D3D11_QUERY_EVENT, 0};
+    e.d3d->GetImmediateContext(e.imm.put());
+    if (FAILED(e.d3d->CreateQuery(&event, e.done.put())))
+        e.done = nullptr;  // Draws without the check.
     try {
         // The window's compositor (LockApp); else through the element.
         try {
@@ -5294,6 +8298,16 @@ void UpdateExtras(const wux::FrameworkElement& fe, double w, double h, double ra
         // Darken and blur: over Windows' picture, by the timeline.
         x2.darkSprite.Opacity(float(wantDark ? m.dim / 100.0 * level : 0));
         if (wantBlur) {
+            auto drawBlur = [&] {
+                ID2D1Bitmap1* blurred = x2.blurPicture.get();
+                DrawSurface(x2, x2.blurSurface, pw, ph, [&](ID2D1DeviceContext* dc) {
+                    D2D1_MATRIX_3X2_F t;
+                    dc->GetTransform(&t);
+                    dc->SetTransform(FillMatrix(blurred, pw, ph) * t);
+                    dc->DrawBitmap(blurred, nullptr, 1.0f,
+                                   D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC);
+                });
+            };
             std::wstring file = g_xamlPart.dir + Widen(m.mainBlur);
             if (file != x2.blurFile || x2.pw != pw || x2.ph != ph || !x2.blurSurface) {
                 x2.placeBlur.Reset();
@@ -5302,21 +8316,25 @@ void UpdateExtras(const wux::FrameworkElement& fe, double w, double h, double ra
                 if (SUCCEEDED(LoadPicture(x2.ctx.get(), file, (maxW + kBlurShrink - 1) / kBlurShrink + 1,
                                           (maxH + kBlurShrink - 1) / kBlurShrink + 1,
                                           x2.blurPicture))) {
-                    ID2D1Bitmap1* blurred = x2.blurPicture.get();
-                    DrawSurface(x2, x2.blurSurface, pw, ph, [&](ID2D1DeviceContext* dc) {
-                        D2D1_MATRIX_3X2_F t;
-                        dc->GetTransform(&t);
-                        dc->SetTransform(FillMatrix(blurred, pw, ph) * t);
-                        dc->DrawBitmap(blurred, nullptr, 1.0f,
-                                       D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC);
-                    });
+                    drawBlur();
                     x2.blurSprite.Brush(x2.compositor.CreateSurfaceBrush(x2.blurSurface));
                     x2.blurFile = file;
+                    x2.blurVideoIn = 0;
                 } else {
                     x2.blurPicture.Reset();
                     Trace(L"Can't load %s", file.c_str());
                     x2.blurFile = file;
                 }
+            }
+            // The video's blurred frame in its place, while blur shows.
+            const MainVideo& v = g_mainVideo;
+            if (x2.blurPicture && x2.blurSurface && level > 0.002 && x2.blurVideoIn != v.changes) {
+                x2.blurVideoIn = v.changes;
+                auto size = x2.blurPicture->GetPixelSize();
+                if (v.shown && v.bw == size.width && v.bh == size.height &&
+                    v.blur.size() >= size_t(v.bw) * v.bh * 4 &&
+                    SUCCEEDED(x2.blurPicture->CopyFromMemory(nullptr, v.blur.data(), v.bw * 4)))
+                    drawBlur();
             }
         }
         x2.blurSprite.Opacity(float(wantBlur && x2.blurSurface ? level : 0));
@@ -5328,8 +8346,31 @@ void UpdateExtras(const wux::FrameworkElement& fe, double w, double h, double ra
                            LookSlotHere() == kLookLogonUI ? L"fx-password.bin" : L"fx-lock.bin",
                            false))
             x2.nextShareTry = now + 2000;
-        bool fresh = wantFx && x2.share.Read(x2.patch, x2.kind, x2.fxActive, x2.fxFrame);
-        if (wantFx && x2.fxActive && (fresh || x2.pw != pw || x2.ph != ph)) {
+        if (wantFx && x2.share.Read(x2.patch, x2.kind, x2.fxActive, x2.fxFrame))
+            x2.owed = true;
+        if (x2.pw != pw || x2.ph != ph)
+            x2.owed = true;
+        // Drawn again when the water moved (the helper writes once a step) or
+        // when the picture under it moved (Windows' zoom, the mod's own move).
+        const double placing[8] = {scale, x, y, zoom, cx, cy, level, raster};
+        bool moved = false;
+        for (int i = 0; i < 8; ++i)
+            moved |= std::fabs(placing[i] - x2.drawnWith[i]) > 1e-4;
+        // The GPU still on the last one (another program keeping it busy):
+        // this frame is skipped rather than queued, so this thread (Windows'
+        // own animation runs on it) never waits for the GPU.
+        bool gpuBusy = false;
+        if (x2.inFlight) {
+            gpuBusy = x2.imm->GetData(x2.done.get(), nullptr, 0,
+                                      D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_FALSE &&
+                      now - x2.sentAt < 250;
+            x2.inFlight = gpuBusy;
+        }
+        const MainVideo& v = g_mainVideo;
+        bool videoNew = x2.picture && x2.videoIn != v.changes;
+        if (wantFx && x2.fxActive && !gpuBusy && (x2.owed || moved || videoNew)) {
+            std::copy(placing, placing + 8, x2.drawnWith);
+            x2.owed = false;
             wchar_t name[64];
             swprintf(name, 64, L"g%u-main.png", unsigned(gen));
             std::wstring file = g_xamlPart.dir + name;
@@ -5340,10 +8381,20 @@ void UpdateExtras(const wux::FrameworkElement& fe, double w, double h, double ra
                 MainPictureCap(m, maxW, maxH);
                 hr = LoadPicture(x2.ctx.get(), file, maxW, maxH, x2.picture);
                 x2.pictureFile = file;
+                x2.videoIn = 0;
                 if (FAILED(hr))
                     Trace(L"Can't load %s (0x%08lX)", file.c_str(), hr);
             }
-            if (SUCCEEDED(hr) && x2.picture && (x2.pw != pw || x2.ph != ph || !x2.frame)) {
+            // The video's frame in the picture's place (the effect shows it).
+            if (SUCCEEDED(hr) && x2.picture && x2.videoIn != v.changes) {
+                x2.videoIn = v.changes;
+                auto size = x2.picture->GetPixelSize();
+                if (v.shown && v.pixels && v.w == size.width && v.h == size.height)
+                    x2.picture->CopyFromMemory(nullptr, v.pixels, v.w * 4);
+            }
+            auto frameSize = x2.frame ? x2.frame->GetPixelSize() : D2D1::SizeU(0, 0);
+            if (SUCCEEDED(hr) && x2.picture &&
+                (frameSize.width != UINT32(pw) || frameSize.height != UINT32(ph))) {
                 auto props = D2D1::BitmapProperties1(
                     D2D1_BITMAP_OPTIONS_TARGET,
                     D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
@@ -5411,6 +8462,12 @@ void UpdateExtras(const wux::FrameworkElement& fe, double w, double h, double ra
                 DrawSurface(x2, x2.fxSurface, pw, ph, [&](ID2D1DeviceContext* dc) {
                     dc->DrawImage(x2.frame.get());
                 });
+            if (SUCCEEDED(hr) && x2.done) {
+                x2.imm->End(x2.done.get());
+                x2.imm->Flush();
+                x2.inFlight = true;
+                x2.sentAt = now;
+            }
             if (FAILED(hr)) {
                 Trace(L"Main monitor effect failed (0x%08lX); off for this process", hr);
                 x2.failed = true;
@@ -5447,7 +8504,7 @@ double ExtraLevelHere(const Manifest& m) {
     return from + (to - from) * CubicEaseOut(t);
 }
 
-bool g_lockPointerWorks = false, g_lockOnScreen = false;  // LockApp's UI thread.
+bool g_lockOnScreen = false;  // LockApp's UI thread.
 int g_lockScreenLogs = 0;
 
 // LogonUI's picture went away (Windows tore the page down: signing out). Until
@@ -5562,7 +8619,7 @@ void UpdateBackground() {
         return;
     }
     if (h->frames++ == 0)
-        Trace(L"First frame after hooking, %.0f ms in", ClockMs() - h->hookedAt);
+        Trace(L"First frame after hooking, %.0f ms in", ClockMs() - g_bgHookedAt);
     try {
         auto fe = h->element.get();
         auto target = h->target.get();
@@ -5588,31 +8645,36 @@ void UpdateBackground() {
         double now = ClockMs();
         bool logonUI = LookSlotHere() == kLookLogonUI;
         // Frames stop while the screen is hidden (LockApp sleeps between
-        // locks): the first one after a gap starts the settle again, from
-        // Windows' own look, on this very frame. LogonUI's page comes in
-        // under the lock screen's picture, which is 1:1 already: no settle.
+        // locks): the first one after a gap puts it back as it was (1:1),
+        // on this very frame. LockApp's copy stays 1:1 throughout, on screen
+        // or off (the password screen up, the lock just starting), so it
+        // never shows smaller and grows: the lock coming on and the way back
+        // from the password screen start where the others are.
         if (h->lastFrameAt > 0 && now - h->lastFrameAt > 1000) {
-            h->hookedAt = logonUI ? now - kSettleMs : now;
+            h->hookedAt = now - kSettleMs;
             h->applied = false;
+            // A video's newest frame on this very frame too (or its first
+            // frame back, when it isn't playing: a new lock starts there).
+            g_mainVideo.checkAt = 0;
         }
         h->lastFrameAt = now;
-        // LockApp, while its desktop isn't on screen (the password screen is
-        // up, or the lock is just starting): the copy rests just where
-        // Windows' own lock picture is (fitted, in the middle), so whatever
-        // shows first at the next lock matches it; on screen it eases to
-        // 1:1, the other monitors with it. Only once the pointer has been
-        // read here at all (else it would never move).
         if (!logonUI) {
             POINT pointer;
             bool onScreen = GetCursorPos(&pointer) != FALSE;
-            g_lockPointerWorks = g_lockPointerWorks || onScreen;
-            if (g_lockPointerWorks && !onScreen)
-                h->hookedAt = now;
             if (onScreen != g_lockOnScreen && g_lockScreenLogs < 40) {
                 ++g_lockScreenLogs;
-                Trace(onScreen ? L"On screen" : L"Off screen; resting where Windows' picture is");
+                Trace(onScreen ? L"On screen" : L"Off screen");
             }
             g_lockOnScreen = onScreen;
+        } else {
+            // LogonUI's desktop came on or went: the other monitors' loop
+            // (which checks slowly while nothing moves) goes at once.
+            static bool wasOnScreen = false;
+            POINT pointer;
+            bool onScreen = GetCursorPos(&pointer) != FALSE;
+            if (onScreen != wasOnScreen && g_signIn.wake)
+                SetEvent(g_signIn.wake);
+            wasOnScreen = onScreen;
         }
         if (now >= h->nextManifestCheck) {
             h->nextManifestCheck = now + 2000;
@@ -5620,6 +8682,7 @@ void UpdateBackground() {
         }
         if (logonUI)
             ShowOwnSource(*h, fe);
+        UpdateMainVideo(*h, fe, now);
         // Where the other monitors are: the shared motion. Kept as it was
         // if a read misses; the middle when there's none at all.
         SharedMotionData s{};
@@ -5711,7 +8774,7 @@ void UpdateBackground() {
         }
         // Tell the other monitors how this one looks, every frame.
         double zoom, dim, cx, cy;
-        MeasureLook(*h, fe, target, root, zoom, dim, cx, cy);
+        MeasureLook(*h, fe, root, zoom, dim, cx, cy);
         // LockApp: whether the copy is on screen, and whether Windows fades
         // its page (the copy with it) in or out. Then Windows' own lock
         // picture shows through, not the mod's: the helper covers the main
@@ -5839,7 +8902,9 @@ void HookBackground(const wux::FrameworkElement& fe,
     h->thread = GetCurrentThreadId();
     h->applied = false;
     h->lookLogs = 0;
-    h->hookedAt = ClockMs();
+    // LockApp's copy is the mod's own: 1:1 from its first frame. LogonUI's
+    // picture, taken while on screen, eases from Windows' fitted look.
+    h->hookedAt = ClockMs() - (LookSlotHere() == kLookLogonUI ? 0 : kSettleMs);
     h->lastFrameAt = 0;
     h->rawX = h->rawY = 0;
     h->loggedZoom = h->loggedDim = -1;
@@ -5944,20 +9009,167 @@ std::wstring BigChildVisual(const wux::DependencyObject& node, double area, int 
 // One of the helper's PNGs straight into a XAML bitmap.
 wux::Media::Imaging::WriteableBitmap LoadWriteable(const std::wstring& path, UINT maxW,
                                                    UINT maxH) {
+    // Decoded ahead (see PreDecode): only copied here.
+    auto decoded = DecodedPicture(path);
     com_ptr<IWICFormatConverter> converter;
     UINT w = 0, h = 0;
-    if (FAILED(OpenPng(path, maxW, maxH, converter, w, h)))
+    if (decoded) {
+        w = decoded->w;
+        h = decoded->h;
+    } else if (FAILED(OpenPng(path, maxW, maxH, converter, w, h))) {
         return nullptr;
+    }
     wux::Media::Imaging::WriteableBitmap bitmap{int32_t(w), int32_t(h)};
     auto buffer = bitmap.PixelBuffer();
     com_ptr<IBufferByteAccessLocal> access;
     BYTE* bytes = nullptr;
     if (FAILED(winrt::get_unknown(buffer)->QueryInterface(IID_BufferByteAccess, access.put_void())) ||
-        FAILED(access->Buffer(&bytes)) || !bytes || buffer.Capacity() < w * h * 4 ||
-        FAILED(converter->CopyPixels(nullptr, w * 4, w * h * 4, bytes)))
+        FAILED(access->Buffer(&bytes)) || !bytes || buffer.Capacity() < w * h * 4)
+        return nullptr;
+    if (decoded)
+        memcpy(bytes, decoded->pixels.data(), size_t(w) * h * 4);
+    else if (FAILED(converter->CopyPixels(nullptr, w * 4, w * h * 4, bytes)))
         return nullptr;
     bitmap.Invalidate();
     return bitmap;
+}
+
+// ---- The main monitor's video. The picture's own bitmap (LockApp's copy, or
+// LogonUI's picture when it's the mod's) takes the helper's frames in place:
+// nothing on the page changes but its pixels. Off between locks (the helper
+// stops), back to its first frame, the picture.
+
+// The main monitor's picture's bitmap, when it's the mod's.
+wux::Media::Imaging::WriteableBitmap OwnBitmapShown(const BackgroundHook& h,
+                                                    const wux::FrameworkElement& fe,
+                                                    unsigned& gen) {
+    using wux::Media::Imaging::WriteableBitmap;
+    if (LookSlotHere() == kLookLogonUI) {
+        gen = h.ownGen;
+        return h.ownShown && h.ownSource ? h.ownSource.try_as<WriteableBitmap>() : nullptr;
+    }
+    gen = g_ownPictureGen;
+    if (fe.Name() != kOwnPictureName)
+        return nullptr;
+    auto image = fe.try_as<wux::Controls::Image>();
+    auto source = image ? image.Source() : nullptr;
+    return source ? source.try_as<WriteableBitmap>() : nullptr;
+}
+
+uint8_t* BitmapBytes(const wux::Media::Imaging::WriteableBitmap& bitmap, uint32_t& w, uint32_t& h) {
+    w = uint32_t(std::max(0, bitmap.PixelWidth()));
+    h = uint32_t(std::max(0, bitmap.PixelHeight()));
+    auto buffer = bitmap.PixelBuffer();
+    com_ptr<IBufferByteAccessLocal> access;
+    BYTE* bytes = nullptr;
+    if (!w || !h ||
+        FAILED(winrt::get_unknown(buffer)->QueryInterface(IID_BufferByteAccess, access.put_void())) ||
+        FAILED(access->Buffer(&bytes)) || !bytes || buffer.Capacity() < uint64_t(w) * h * 4)
+        return nullptr;
+    return bytes;
+}
+
+// The picture back in the bitmap in place of the last frame.
+void RestoreMainStill(const Manifest& m) {
+    MainVideo& v = g_mainVideo;
+    if (!v.shown)
+        return;
+    v.shown = false;
+    ++v.changes;
+    // The extras' copies from the files again.
+    if (g_extras) {
+        g_extras->pictureFile.clear();
+        g_extras->blurFile.clear();
+    }
+    if (!v.bitmap || !v.pixels || !v.gen)
+        return;
+    std::wstring file = g_xamlPart.dir + L"g" + std::to_wstring(v.gen) + L"-main.png";
+    bool ok = false;
+    if (auto d = DecodedPicture(file); d && d->w == v.w && d->h == v.h) {
+        memcpy(v.pixels, d->pixels.data(), size_t(v.w) * v.h * 4);
+        ok = true;
+    } else {
+        UINT maxW, maxH, w = 0, h = 0;
+        MainPictureCap(m, maxW, maxH);
+        com_ptr<IWICFormatConverter> converter;
+        ok = SUCCEEDED(OpenPng(file, maxW, maxH, converter, w, h)) && w == v.w && h == v.h &&
+             SUCCEEDED(converter->CopyPixels(nullptr, w * 4, w * h * 4, v.pixels));
+    }
+    if (ok)
+        v.bitmap.Invalidate();
+    if (v.logs++ < 8)
+        Trace(L"%s", ok ? L"Video stopped; the main monitor's picture back"
+                        : L"Video stopped; can't put the main monitor's picture back");
+}
+
+void DropMainVideo(const Manifest& m) {
+    try {
+        RestoreMainStill(m);
+    } catch (...) {
+    }
+    MainVideo& v = g_mainVideo;
+    v.bitmap = nullptr;
+    v.pixels = nullptr;
+    v.run = v.seen = 0;
+    v.checkAt = 0;
+    v.blur.clear();
+    v.blur.shrink_to_fit();
+    v.bw = v.bh = 0;
+}
+
+// Each frame, from UpdateBackground: the newest frame, when there's one.
+void UpdateMainVideo(BackgroundHook& h, const wux::FrameworkElement& fe, double now) {
+    MainVideo& v = g_mainVideo;
+    if (now < v.checkAt)
+        return;
+    v.checkAt = now + 8;
+    const Manifest& m = h.manifest;
+    size_t pane = m.panes.size();
+    for (size_t i = 0; i < m.panes.size(); ++i)
+        if (m.panes[i].primary)
+            pane = i;
+    if (pane >= m.panes.size() || !m.panes[pane].video) {
+        RestoreMainStill(m);
+        v.checkAt = now + 500;
+        return;
+    }
+    unsigned gen = 0;
+    auto bitmap = OwnBitmapShown(h, fe, gen);
+    if (!bitmap) {
+        v.checkAt = now + 100;
+        return;
+    }
+    if (bitmap != v.bitmap) {
+        // A new picture (a new cut, or Windows' one in its place): from it.
+        v.bitmap = bitmap;
+        v.pixels = BitmapBytes(bitmap, v.w, v.h);
+        v.run = v.seen = 0;
+        v.shown = false;
+        ++v.changes;
+        if (!v.pixels) {
+            v.bitmap = nullptr;
+            v.checkAt = now + 500;
+            return;
+        }
+    }
+    v.gen = gen;
+    // Its blurred copy too while blur shows here.
+    bool blur = m.blur > 0 && !m.mainBlur.empty() && ExtraLevelHere(m) > 0;
+    auto result = ReadNewestFrame(g_xamlPart.dir + FrameFileName(m.gen, pane), v.w, v.h, v.pixels,
+                                  blur ? &v.blur : nullptr, v.bw, v.bh, v.run, v.seen);
+    if (result == FrameReader::kNew) {
+        bitmap.Invalidate();
+        if (!v.shown && v.logs++ < 8)
+            Trace(L"Video on the main monitor: %ux%u frames", v.w, v.h);
+        v.shown = true;
+        v.newAt = now;
+        ++v.changes;
+    } else if (result == FrameReader::kGone) {
+        RestoreMainStill(m);
+        v.checkAt = now + 250;
+    } else if (now - v.newAt > 1000) {
+        v.checkAt = now + 100;  // Paused (the display off): checked less often.
+    }
 }
 
 void RemoveOwnPicture() {
@@ -6452,10 +9664,11 @@ DWORD WINAPI XamlThread(void*) {
         return 0;
     }
     Trace(L"Main monitor part ready in %s", g_xamlPart.host);
+    HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);  // For PreDecode.
     bool wasShown = false, hadInput = false;
     int lookAgain = 0;  // Extra looks while nothing is found yet.
     int windowLogs = 0;
-    double nextLook = 0, nextQuick = 0;
+    double nextLook = 0, nextQuick = 0, nextDecode = 0, hiddenAt = 0;
     bool logonUI = !wcscmp(g_xamlPart.host, L"LogonUI");
     // LogonUI with its picture not taken yet: checks often, and looks again
     // quietly (every 0.1 s while its desktop is on screen, else every 1 s),
@@ -6495,9 +9708,31 @@ DWORD WINAPI XamlThread(void*) {
             Wh_SetIntValue(failsName.c_str(), 0);
             nextLook = ClockMs() + 3000;
         }
+        // The main picture decoded here, after the look, so the UI thread
+        // only copies it; let go 30 s after the window goes.
+        if (shown && SUCCEEDED(co) && now >= nextDecode) {
+            nextDecode = now + 2000;
+            if (Manifest m; ReadManifest(g_xamlPart.dir, m) && m.gen) {
+                UINT maxW, maxH;
+                MainPictureCap(m, maxW, maxH);
+                PreDecode(g_xamlPart.dir + L"g" + std::to_wstring(m.gen) + L"-main.png", maxW,
+                          maxH);
+            }
+        }
+        if (shown) {
+            hiddenAt = 0;
+        } else if (!hiddenAt) {
+            hiddenAt = now;
+        } else if (now - hiddenAt > 30000) {
+            DropDecoded();
+            nextDecode = 0;
+        }
         wasShown = shown;
         hadInput = input;
     }
+    DropDecoded();
+    if (SUCCEEDED(co))
+        CoUninitialize();
     return 0;
 }
 
