@@ -5,6 +5,7 @@ Windhawk mod. Windows draws the lock screen on the main monitor only; the rest s
 - Wallpaper: Windows' own (Span-aware), one media across all monitors, or one per monitor
 - Media is an image or a video (mp4, m4v, mov, wmv, mkv, webm, avi): videos loop without a gap, with no sound
 - Mouse motion: every monitor moves together with the mouse
+- Locking fades what was on your screen into the lock on every monitor (a secure screen saver's last frame too), never through black; signing in fades the lock out over the desktop once it's drawn
 - The other monitors copy Windows' zoom and darkening when you click to sign in, on its timing
 - Blur and darken, and a mouse effect: water, smoke or fire across all monitors, from low to very high detail, with your own smoke and fire colors
 - Optional: set the real Windows lock picture, and a signed-out picture (put back when turned off)
