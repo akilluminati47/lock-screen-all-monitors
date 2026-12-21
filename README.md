@@ -2,6 +2,8 @@
 
 Windhawk mod. Windows draws the lock screen on the main monitor only; the rest stay black. This fills every monitor at the lock and password screens, and they all change at once.
 
+![The lock screen on two monitors: one video across both, moving with the mouse, with the water effect](https://raw.githubusercontent.com/akilluminati47/windhawk-mods/lock-screen-all-monitors-assets/lock-screen.gif)
+
 - Wallpaper: Windows' own (Span-aware), one media across all monitors, or one per monitor
 - Media is an image or a video (mp4, m4v, mov, wmv, mkv, webm, avi): videos loop without a gap, with no sound
 - Mouse motion: every monitor moves together with the mouse
