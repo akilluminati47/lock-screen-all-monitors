@@ -10,9 +10,8 @@ Windhawk mod. Windows draws the lock screen on the main monitor only; the rest s
 - Locking fades what was on your screen into the lock on every monitor (a secure screen saver's last frame too), never through black (a setting turns it off); signing in fades the lock out over the desktop once it's drawn
 - The other monitors copy Windows' zoom and darkening when you click to sign in, on its timing
 - Blur and darken, and a mouse effect: water, smoke or fire across all monitors, from low to very high detail, with your own smoke and fire colors
-- Optional: set the real Windows lock picture, and a signed-out picture (put back when turned off)
 
-Your Windows lock picture isn't changed unless you turn that on.
+Your Windows lock picture is never changed. After a sign-out or a restart, until somebody signs in, the sign-in screen is Windows' own.
 
 Per-monitor media comes with Display 1, 2 and 3 filled in: Display 1 is the main monitor, then the others from left to right. Text in brackets is a note for you, such as "Display 2 (HP M27h, HDMI 1)".
 
